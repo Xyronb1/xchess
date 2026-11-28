@@ -116,6 +116,16 @@ function parseHash() {
   return { route: parts[0] || '', args: parts.slice(1), query: new URLSearchParams(query) };
 }
 
+/**
+ * Sayfa türünü sınıf olarak işaretler (style.css: .main.board-page / .play-page, .board-stack.no-bars).
+ * CSS :has() yerine kullanılır; :has her DOM değişiminde tüm sayfayı yeniden denetlettiği için telefonda yavaştı.
+ */
+function markLayout(main) {
+  main.classList.toggle('board-page', !!main.querySelector('.game-layout'));
+  main.classList.toggle('play-page', !!main.querySelector('.play-layout'));
+  for (const s of main.querySelectorAll('.board-stack')) s.classList.toggle('no-bars', !s.querySelector('.player-bar'));
+}
+
 /** Sayfayı yeniden çizer (dil değişince de çağrılır). */
 export async function route() {
   const token = ++navToken;
@@ -131,6 +141,7 @@ export async function route() {
   const loader = PAGES[r];
   if (!loader) { location.hash = '#/'; return; }
   main.innerHTML = '<div class="page" style="display:grid;place-items:center;min-height:50vh"><div class="spinner"></div></div>';
+  markLayout(main);
   try {
     const mod = await loader();
     if (token !== navToken) return;
@@ -139,6 +150,7 @@ export async function route() {
     const fn = (await mod.render(main, { route: r, args, query })) || null;
     if (token !== navToken) { if (typeof fn === 'function') fn(); return; }
     cleanup = fn;
+    markLayout(main);
   } catch (err) {
     console.error(err);
     if (token !== navToken) return;

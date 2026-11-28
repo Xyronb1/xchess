@@ -158,7 +158,7 @@ Stockfish 19 with three lines, arrows, opening names, PGN/FEN import and export,
 </p>
 
 ### 📱 Android app
-The same app as a native APK, tuned for phones: every board screen fits on one screen without scrolling, moves run in a horizontal strip like the chess.com app, and the bottom bar keeps the four main sections one tap away.
+The same app as a native APK, tuned for phones: every board screen fits on one screen without scrolling, the Game Review puts the board on the left and the coach's explanation on the right, moves run in a horizontal strip like the chess.com app, and the bottom bar keeps the four main sections one tap away.
 
 <p align="center">
   <img src="docs/screenshots/android-game.png" alt="Android: playing a bot" width="24%">
@@ -178,7 +178,8 @@ The review is built on the methods the chess world already trusts, not on made-u
 - **Miss** marks a chance to punish your opponent's mistake that you didn't take. **Book** moves come from a built-in opening tree, and **Forced** moves are the only legal move.
 - **Accuracy** uses the open-source [Lichess accuracy algorithm](https://lichess.org/page/accuracy): per-move accuracy from win-percentage loss, combined with a volatility-weighted mean and a harmonic mean over sliding windows.
 - **Estimated performance** maps your game accuracy to an approximate rating, shown only for games with at least 8 non-book moves.
-- **Engine:** Stockfish 19 compiled to WebAssembly, either the 2 MB *lite* network or the full 99 MB NNUE network, running in a Web Worker so the interface never freezes.
+- **Engine:** Stockfish 19 compiled to WebAssembly, either the 2 MB *lite* network or the full 99 MB NNUE network, running in Web Workers so the interface never freezes.
+- **Parallel review:** the positions of a game are split across up to four Stockfish workers (two with the full network), about 3 to 4 times faster on phones and PCs. Every position is searched with a fresh hash table, so the review is identical no matter how many cores your device has.
 
 **Bots** pick moves from Stockfish's top lines (MultiPV) with a softmax temperature, a rating-dependent blunder rate and a style bonus that only applies between near-equal moves. Their strength was calibrated by playing them against each other with `npm run bot-arena`.
 

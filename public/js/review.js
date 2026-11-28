@@ -123,9 +123,11 @@ export function estimateElo(acc) {
 
 /**
  * Oyunu inceler.
- * @param {object} p { startFen, moves: uci[], engine, depth, onProgress(i, total) , signal:{cancelled} }
+ * @param {object} p { startFen, moves: uci[], engine | engines[], depth, onProgress(i, total) , signal:{cancelled} }
+ * engines verilirse pozisyonlar işçiler arasında paylaştırılır (paralel). Yardımcı bir işçi
+ * çalışmazsa onun pozisyonları diğerlerine geri verilir; ilk motor hata verirse inceleme hata verir.
  */
-export async function reviewGame({ startFen, moves, engine, depth = 14, onProgress, signal }) {
+export async function reviewGame({ startFen, moves, engine, engines, depth = 14, onProgress, signal }) {
   const chess = new Chess(startFen);
   const fens = [chess.fen()];
   const played = [];
@@ -134,26 +136,64 @@ export async function reviewGame({ startFen, moves, engine, depth = 14, onProgre
     played.push(m);
     fens.push(chess.fen());
   }
-  const evals = [];
-  for (let i = 0; i < fens.length; i++) {
-    if (signal?.cancelled) return null;
-    const pos = new Chess(fens[i]);
-    const term = terminalEval(pos);
-    if (term) {
-      evals.push({ best: term, second: null, bestMove: null, pv: [] });
-    } else {
-      const res = await engine.analyse(fens[i], { depth, multipv: 2 });
-      const l = res.lines;
-      evals.push({
-        best: l[0] ? { cp: l[0].cp, mate: l[0].mate } : { cp: 0, mate: null },
-        second: l[1] ? { cp: l[1].cp, mate: l[1].mate } : null,
-        bestMove: res.bestmove || l[0]?.move || null,
-        pv: l[0]?.pv || [],
-        secondMove: l[1]?.move || null,
-      });
+  const pool = engines?.length ? engines : [engine];
+  const evals = new Array(fens.length);
+  const retry = [];
+  let done = 0;
+  // Her işçi art arda gelen pozisyonlardan bir blok alır; bloğu biten işçi, en çok işi
+  // kalan bloğun sonundan iş çalar (yük dengesi).
+  const size = Math.ceil(fens.length / pool.length);
+  const blocks = pool.map((_, k) => ({ next: k * size, end: Math.min(fens.length, (k + 1) * size) }));
+  const takeIndex = (k) => {
+    if (retry.length) return retry.pop();
+    const own = blocks[k];
+    if (own.next < own.end) return own.next++;
+    let victim = null;
+    for (const b of blocks) if (b.end - b.next > 1 && (!victim || b.end - b.next > victim.end - victim.next)) victim = b;
+    return victim ? --victim.end : -1;
+  };
+
+  const evalAt = async (eng, i) => {
+    const term = terminalEval(new Chess(fens[i]));
+    if (term) return { best: term, second: null, bestMove: null, pv: [] };
+    // fresh: her pozisyon temiz hash ile; sonuç işçi sayısından bağımsız (telefon ve PC aynı inceleme)
+    const res = await eng.analyse(fens[i], { depth, multipv: 2, fresh: true });
+    const l = res.lines;
+    return {
+      best: l[0] ? { cp: l[0].cp, mate: l[0].mate } : { cp: 0, mate: null },
+      second: l[1] ? { cp: l[1].cp, mate: l[1].mate } : null,
+      bestMove: res.bestmove || l[0]?.move || null,
+      pv: l[0]?.pv || [],
+      secondMove: l[1]?.move || null,
+    };
+  };
+
+  const runWorker = async (eng, k) => {
+    const isMain = k === 0;
+    for (;;) {
+      if (signal?.cancelled) return;
+      const i = takeIndex(k);
+      if (i < 0) return;
+      try {
+        evals[i] = await evalAt(eng, i);
+      } catch (err) {
+        if (isMain) throw err;
+        retry.push(i); // yardımcı işçi bozuldu: pozisyonu diğerleri alır
+        return;
+      }
+      done++;
+      onProgress?.(done, fens.length);
     }
-    onProgress?.(i + 1, fens.length);
+  };
+
+  await Promise.all(pool.map((eng, k) => runWorker(eng, k)));
+  // Yardımcılar bozulup ana işçi erken bittiyse kalanları ana işçi tamamlar
+  if (!signal?.cancelled && (retry.length || evals.some((e) => !e))) {
+    retry.length = 0;
+    for (let i = 0; i < fens.length; i++) if (!evals[i]) retry.push(i);
+    await runWorker(pool[0], 0);
   }
+  if (signal?.cancelled) return null;
   return classify({ startFen, fens, played, evals });
 }
 

@@ -4,7 +4,7 @@ import { h, svgEl, toast, download, uciToMove, storage } from '../util.js';
 import { botById } from '../data/bots.js';
 import { avatarEl, userAvatarEl } from '../avatar.js';
 import { createBoard, EvalBar, MoveList, navControls, bindNavKeys, evalGraph, playerBar } from '../components.js';
-import { getAnalysisEngine } from '../engine.js';
+import { createReviewPool } from '../engine.js';
 import { reviewGame, extractMistakes, renderComment } from '../review.js';
 import { classIcon, CLASSES, CLASS_ORDER, ICONS, clsName, clsLong } from '../icons.js';
 import { getGame, updateGame, getSettings, addMistakes, updateProfile, checkAchievements } from '../store.js';
@@ -34,7 +34,7 @@ export function render(main, { args }) {
   const bestBtn = h('button', { class: 'btn small best-btn', onclick: () => toggleBestMove(), html: `${ICONS.star}<span>${t('review.bestMove')}</span>` });
   let graph = null;
 
-  const page = h('div', { class: 'page' });
+  const page = h('div', { class: 'page review-page' });
   main.append(page);
   const evalBar = new EvalBar();
   const boardWrap = h('div');
@@ -254,19 +254,22 @@ export function render(main, { args }) {
     setCoach(h('span', {}, acc >= 90 ? t('review.cGreat', { acc }) : acc >= 75 ? t('review.cGood', { acc }) : t('review.cWork', { acc: acc ?? '-' })));
   }
 
+  let reviewPool = null;
   async function runReview() {
     const flavor = settings.analysisEngine === 'full' ? 'full' : 'lite';
     const progress = h('div', { class: 'progress' }, h('div', { style: { width: '0%' } }));
     const label = h('div', { class: 'small muted', style: { marginTop: '6px' } }, flavor === 'full' ? t('review.loadingFull') : t('review.loadingLite'));
     body.append(h('div', { style: { padding: '20px' } }, h('div', { class: 'row' }, h('div', { class: 'spinner' }), h('b', {}, t('review.coachWorking'))), h('div', { style: { marginTop: '14px' } }, progress, label)));
     setCoach(h('span', {}, t('review.coachIntro')));
+    // Pozisyonlar birden çok Stockfish işçisine paylaştırılır (telefonda belirgin hızlanma)
+    reviewPool = createReviewPool(flavor);
     try {
-      const engine = getAnalysisEngine(flavor);
+      const engine = reviewPool.engines[0];
       await engine.ready;
       if (destroyed) return;
       label.textContent = `${engine.flavor === 'full' ? 'Stockfish 19 NNUE' : 'Stockfish 19 Lite'} · ${t('review.depth')} ${settings.reviewDepth}`;
       const result = await reviewGame({
-        startFen: game.startFen, moves: game.moves, engine, depth: Number(settings.reviewDepth) || 14, signal,
+        startFen: game.startFen, moves: game.moves, engines: reviewPool.engines, depth: Number(settings.reviewDepth) || 14, signal,
         onProgress: (i, n) => { progress.firstChild.style.width = `${Math.round((i / n) * 100)}%`; label.textContent = t('review.progress', { i, n }); },
       });
       if (!result || destroyed) return;
@@ -292,6 +295,9 @@ export function render(main, { args }) {
       if (destroyed) return;
       body.innerHTML = '';
       body.append(h('div', { style: { padding: '20px' } }, h('b', {}, t('review.failed')), h('p', { class: 'muted' }, String(err.message || err))));
+    } finally {
+      reviewPool?.release();
+      reviewPool = null;
     }
   }
 
@@ -299,5 +305,5 @@ export function render(main, { args }) {
   if (review) showReady();
   else runReview();
 
-  return () => { destroyed = true; stopAutoplay(); signal.cancelled = true; unbind(); board.destroy(); };
+  return () => { destroyed = true; stopAutoplay(); signal.cancelled = true; reviewPool?.release(); unbind(); board.destroy(); };
 }

@@ -14,26 +14,6 @@ function audio() {
   return ctx;
 }
 
-/** Ahşap tık sesi: filtrelenmiş kısa gürültü */
-function knock(time, { freq = 1800, q = 1.2, gain = 0.6, dur = 0.07 } = {}) {
-  const ac = audio();
-  if (!ac) return;
-  const len = Math.floor(ac.sampleRate * dur);
-  const buf = ac.createBuffer(1, len, ac.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
-  const src = ac.createBufferSource();
-  src.buffer = buf;
-  const filter = ac.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = freq;
-  filter.Q.value = q;
-  const g = ac.createGain();
-  g.gain.value = gain;
-  src.connect(filter).connect(g).connect(ac.destination);
-  src.start(time);
-}
-
 function tone(time, freq, dur = 0.15, type = 'sine', gain = 0.18) {
   const ac = audio();
   if (!ac) return;
@@ -49,17 +29,54 @@ function tone(time, freq, dur = 0.15, type = 'sine', gain = 0.18) {
   o.stop(time + dur + 0.02);
 }
 
+// Nota frekansları (Hz)
+const NOTE = { C4: 261.63, E4: 329.63, C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5 };
+
+/**
+ * Kısa, yumuşak müzik notası: sinüs ana ton + üçgen dalga (dolgunluk), isteğe bağlı bir oktav alt ton (kalınlık).
+ * Çok hızlı atak, üstel sönüm; tiz çınlama olmasın diye alçak geçiren süzgeç.
+ */
+function note(time, freq, { dur = 0.12, gain = 0.22, warm = 0.3, sub = 0 } = {}) {
+  const ac = audio();
+  if (!ac) return;
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, time);
+  out.gain.exponentialRampToValueAtTime(gain, time + 0.006);
+  out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(7000, freq * 5);
+  out.connect(lp).connect(ac.destination);
+  const voices = [['sine', freq, 1], ['triangle', freq, warm]];
+  if (sub > 0) voices.push(['sine', freq / 2, sub]);
+  for (const [type, f, level] of voices) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    const g = ac.createGain();
+    g.gain.value = level;
+    o.connect(g).connect(out);
+    o.start(time);
+    o.stop(time + dur + 0.03);
+  }
+}
+
 export function playSound(kind) {
   if (!getSettings().sound) return;
   const ac = audio();
   if (!ac) return;
   const t = ac.currentTime + 0.005;
   switch (kind) {
-    case 'move': knock(t, { freq: 1500, gain: 0.9 }); break;
-    case 'capture': knock(t, { freq: 900, q: 0.8, gain: 1.2, dur: 0.1 }); knock(t + 0.03, { freq: 2200, gain: 0.5 }); break;
-    case 'castle': knock(t, { freq: 1500, gain: 0.8 }); knock(t + 0.11, { freq: 1300, gain: 0.8 }); break;
-    case 'check': knock(t, { freq: 1500, gain: 0.8 }); tone(t + 0.02, 880, 0.18, 'triangle', 0.12); break;
-    case 'promote': knock(t, { freq: 1500, gain: 0.8 }); tone(t + 0.03, 660, 0.12, 'triangle', 0.1); tone(t + 0.12, 990, 0.18, 'triangle', 0.1); break;
+    // Taş koyma: kısa bir "mi" (E5)
+    case 'move': note(t, NOTE.E5, { dur: 0.12, gain: 0.22 }); break;
+    // Taş alma: aynı mi, bir oktav alt (E4) ve biraz daha dolgun
+    case 'capture': note(t, NOTE.E4, { dur: 0.13, gain: 0.26, warm: 0.45 }); break;
+    // Rok: iki kısa mi
+    case 'castle': note(t, NOTE.E5, { dur: 0.09, gain: 0.2 }); note(t + 0.1, NOTE.E5, { dur: 0.1, gain: 0.2 }); break;
+    // Şah: hafif kalın ama kısa bir "do" (C4 + alt oktav)
+    case 'check': note(t, NOTE.C4, { dur: 0.16, gain: 0.3, warm: 0.55, sub: 0.35 }); break;
+    // Terfi: mi -> sol -> do (yükselen)
+    case 'promote': note(t, NOTE.E5, { dur: 0.09, gain: 0.2 }); note(t + 0.08, NOTE.G5, { dur: 0.09, gain: 0.2 }); note(t + 0.16, NOTE.C6, { dur: 0.16, gain: 0.2 }); break;
     case 'start': tone(t, 523, 0.18); tone(t + 0.12, 784, 0.25); break;
     case 'end': tone(t, 784, 0.2); tone(t + 0.15, 659, 0.2); tone(t + 0.3, 523, 0.35); break;
     case 'win': tone(t, 523, 0.15); tone(t + 0.12, 659, 0.15); tone(t + 0.24, 784, 0.15); tone(t + 0.36, 1046, 0.4); break;

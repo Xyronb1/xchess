@@ -5,7 +5,7 @@ import { botById } from '../data/bots.js';
 import { avatarEl, userAvatarEl } from '../avatar.js';
 import { createBoard, playerBar, EvalBar, MoveList, navControls, bindNavKeys } from '../components.js';
 import { chooseBotMove } from '../botplayer.js';
-import { getAnalysisEngine, negate } from '../engine.js';
+import { getAnalysisEngine, createReviewPool, negate } from '../engine.js';
 import { classify, reviewGame, renderComment } from '../review.js';
 import { soundForMove, playSound } from '../sound.js';
 import { ICONS, CLASSES, classIcon, clsName } from '../icons.js';
@@ -450,11 +450,11 @@ export function render(main) {
       h('div', { class: 'row', style: { gap: '8px', marginBottom: '10px' } }, h('div', { class: 'spinner', style: { width: '18px', height: '18px' } }), h('b', {}, t('quick.title'))),
       prog);
     if (game.moves.length < 2) { el.remove(); return { el: null, cancel: () => {} }; }
+    const pool = createReviewPool('lite');
     (async () => {
       try {
-        const engine = getAnalysisEngine('lite');
         const rv = await reviewGame({
-          startFen: game.startFen, moves: game.moves, engine, depth: 10, signal,
+          startFen: game.startFen, moves: game.moves, engines: pool.engines, depth: 10, signal,
           onProgress: (i, n) => { prog.firstChild.style.width = `${Math.round((i / n) * 100)}%`; },
         });
         if (!rv || signal.cancelled) return;
@@ -474,9 +474,11 @@ export function render(main) {
         console.error(err);
         el.innerHTML = '';
         el.append(h('div', { class: 'small muted' }, t('quick.failed')));
+      } finally {
+        pool.release(); // yardımcı Stockfish işçileri kapatılır (bellek)
       }
     })();
-    return { el, cancel: () => { signal.cancelled = true; } };
+    return { el, cancel: () => { signal.cancelled = true; pool.release(); } };
   }
 
   function quickComment(acc, counts) {

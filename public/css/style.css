@@ -488,29 +488,29 @@ html.app .nav button.more.active { background: var(--gold-soft); color: var(--go
 
 /* Tahtalı sayfalar (oyun, inceleme, analiz, bulmaca, ders...) tek ekrana sığar */
 html.app .main { padding: 10px 10px calc(var(--nav-h) + 10px); }
-html.app .main:has(.game-layout) { height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: calc(var(--nav-h) + 8px); padding-top: 8px; }
-html.app .main:has(.game-layout) > .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; }
-html.app .main:has(.game-layout) .game-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-html.app .main:has(.game-layout) .board-col { flex: 0 0 auto; width: 100%; justify-content: center; }
+html.app .main.board-page { height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: calc(var(--nav-h) + 8px); padding-top: 8px; }
+html.app .main.board-page > .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; }
+html.app .main.board-page .game-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+html.app .main.board-page .board-col { flex: 0 0 auto; width: 100%; justify-content: center; }
 /* Tahta: genişlik kadar, ama alttaki panel için en az ~210px yer kalacak kadar */
-html.app .main:has(.game-layout) .board-stack { gap: 4px; width: min(100%, calc(100dvh - var(--nav-h) - 316px)); min-width: 240px; margin: 0 auto; }
+html.app .main.board-page .board-stack { gap: 4px; width: min(100%, calc(100dvh - var(--nav-h) - 316px)); min-width: 240px; margin: 0 auto; }
 html.app .player-bar { min-height: 38px; gap: 8px; }
 html.app .player-bar .pname { font-size: 14px; }
 html.app .clock { font-size: 18px; min-width: 78px; padding: 3px 10px; }
-html.app .main:has(.game-layout) .side-panel { flex: 1 1 auto; min-height: 150px; height: auto; max-height: none; }
-html.app .main:has(.game-layout) .side-body { flex: 1 1 auto; min-height: 0; max-height: none; }
+html.app .main.board-page .side-panel { flex: 1 1 auto; min-height: 150px; height: auto; max-height: none; }
+html.app .main.board-page .side-body { flex: 1 1 auto; min-height: 0; max-height: none; }
 html.app .side-head { padding: 8px 12px; font-size: 14px; }
 html.app .coach-box { padding: 8px 10px; gap: 8px; max-height: 32%; overflow-y: auto; flex: 0 0 auto; }
-html.app .coach-box > span:first-child { display: none; }
+html.app .coach-box > span:first-child { display: none !important; }
 html.app .coach-box .bubble { font-size: 13px; line-height: 1.4; padding: 7px 10px; }
 html.app .side-foot { padding: 6px 8px; gap: 6px; }
 html.app .side-foot .btn.small { padding: 6px 9px; font-size: 12px; }
 html.app .icon-btn { padding: 6px; }
 /* Alt panel sıkışınca hamle listesi kaybolmasın: chess.com mobildeki gibi tek satırlık yatay şerit */
-html.app .main:has(.game-layout) .side-panel > * { flex-shrink: 0; }
-html.app .main:has(.game-layout) .side-panel > .side-body { flex: 1 1 auto; min-height: 38px; }
-html.app .main:has(.game-layout) .side-panel > .coach-box { flex: 0 1 auto; min-height: 44px; max-height: 96px; }
-html.app .main:has(.game-layout) .side-panel > .engine-lines { flex: 0 1 auto; min-height: 0; max-height: 96px; overflow-y: auto; }
+html.app .main.board-page .side-panel > * { flex-shrink: 0; }
+html.app .main.board-page .side-panel > .side-body { flex: 1 1 auto; min-height: 38px; }
+html.app .main.board-page .side-panel > .coach-box { flex: 0 1 auto; min-height: 44px; max-height: 96px; }
+html.app .main.board-page .side-panel > .engine-lines { flex: 0 1 auto; min-height: 0; max-height: 96px; overflow-y: auto; }
 html.app .side-head > svg { width: 18px; height: 18px; flex-basis: 18px; }
 html.app .opening-name { padding: 4px 12px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.app .moves { position: relative; display: flex; flex-wrap: nowrap; align-items: center; overflow-x: auto; overflow-y: hidden; padding: 5px 6px; gap: 1px; scrollbar-width: none; font-size: 13.5px; }
@@ -527,12 +527,12 @@ html.app .side-foot textarea:focus { height: 96px; }
 /* Oyun başlığı (rakip adı + süre) oyuncu çubuğunda zaten var: telefonda koça yer açmak için gizlenir */
 html.app .side-head.game-head { display: none; }
 /* Oyna sayfası: "Oyna" düğmesi listenin altında kaybolmasın, alt menünün üstünde sabit dursun */
-html.app .main:has(.play-layout) { padding-bottom: calc(var(--nav-h) + 78px); }
+html.app .main.play-page { padding-bottom: calc(var(--nav-h) + 78px); }
 html.app .play-layout .card > .btn.primary.big { position: fixed; left: 10px; right: 10px; bottom: calc(var(--nav-h) + 8px); z-index: 30; width: auto; margin: 0; }
 /* Oyuncu çubuğu olmayan sayfalarda (analiz, bulmaca, ders, görüş) tahta için daha fazla yer */
-html.app .main:has(.game-layout) .board-stack:not(:has(.player-bar)) { width: min(100%, calc(100dvh - var(--nav-h) - 236px)); }
+html.app .main.board-page .board-stack.no-bars { width: min(100%, calc(100dvh - var(--nav-h) - 236px)); }
 /* Çok kısa ekranlarda panel taşarsa içerik kesilmez, panel kendi içinde kayar */
-html.app .main:has(.game-layout) .side-panel { overflow-y: auto; }
+html.app .main.board-page .side-panel { overflow-y: auto; }
 /* Bulmaca / ders / görüş panelleri: daha sıkı boşluk, düğmeler tek satır */
 html.app .side-panel > div:not([class]) { padding: 10px !important; gap: 8px !important; }
 html.app .side-panel .row.wrap { flex-wrap: nowrap; gap: 5px; }
@@ -552,3 +552,40 @@ html.app .side-foot .row.wrap > .btn, html.app .side-panel .row.wrap > .btn { mi
   html.app .side-foot .row.wrap > .btn svg, html.app .side-panel .row.wrap > .btn svg { width: 14px; height: 14px; }
   html.app .ctrl-row .icon-btn { padding: 5px; }
 }
+
+/* ===== Uygulama: Oyun İncelemesi — tahta solda, koçun açıklaması sağda (kaydırmasız) ===== */
+html.app .main.board-page .review-page .game-layout { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; align-items: stretch; }
+html.app .main.board-page .review-page .side-panel { display: contents; }
+html.app .main.board-page .review-page .board-col { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; }
+html.app .main.board-page .review-page .board-stack { width: 100%; min-width: 0; margin: 0; }
+html.app .main.board-page .review-page .player-bar { min-height: 30px; gap: 6px; }
+html.app .main.board-page .review-page .player-bar .pname { font-size: 12.5px; }
+html.app .main.board-page .review-page .coach-box { grid-column: 2; grid-row: 1; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; margin-bottom: 8px;
+  padding: 0; border: 0; background: none; display: flex; }
+html.app .main.board-page .review-page .coach-box .bubble { font-size: 12.5px; line-height: 1.38; padding: 8px 9px; hyphens: auto; border-radius: 12px; height: 100%; box-sizing: border-box; overflow-y: auto; }
+html.app .main.board-page .review-page .side-head { grid-column: 1 / -1; grid-row: 2; background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; }
+html.app .main.board-page .review-page .side-body { grid-column: 1 / -1; grid-row: 3; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+html.app .main.board-page .review-page .side-foot { grid-column: 1 / -1; grid-row: 4; border: 1px solid var(--line); border-radius: 0 0 14px 14px; }
+/* Yatay tutuşta: tahta solda tam yükseklik, sağ sütunda açıklama + sekmeler + kontroller */
+@media (orientation: landscape) {
+  html.app .main.board-page .review-page .game-layout { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 40%) auto minmax(0, 1fr) auto; }
+  html.app .main.board-page .review-page .board-col { grid-row: 1 / -1; }
+  html.app .main.board-page .review-page .board-stack { width: calc(100dvh - var(--nav-h) - 90px); }
+  html.app .main.board-page .review-page .coach-box, html.app .main.board-page .review-page .side-head, html.app .main.board-page .review-page .side-body, html.app .main.board-page .review-page .side-foot { grid-column: 2; }
+}
+html.app .main.board-page .review-page .player-bar > :first-child, html.app .main.board-page .review-page .player-bar > :first-child > svg { width: 30px !important; height: 30px !important; flex: 0 0 30px; font-size: 15px; }
+/* İncelemede altta yer bol: hamleler yatay şerit yerine ikonlu dikey liste */
+html.app .main.board-page .review-page .moves { display: grid; grid-template-columns: 34px 1fr 1fr; overflow: visible; padding: 2px 4px; gap: 0; font-size: 13.5px; }
+html.app .main.board-page .review-page .moves .no { padding: 5px 4px; text-align: right; }
+html.app .main.board-page .review-page .moves .mv { padding: 5px 6px; }
+
+/* ===== Uygulama: ek akıcılık ===== */
+/* Çift dokunma yakınlaştırması beklenmez: dokunuşlar anında tepki verir */
+html.app body, html.app button, html.app a, html.app .board { touch-action: manipulation; }
+html.app .board { touch-action: none; }
+/* Ekran dışındaki kartlar çizilmez */
+html.app .tile, html.app .card, html.app .stat { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+html.app .main.board-page .card { content-visibility: visible; }
+/* Kaydırılan paneller kendi katmanında: kaydırma ana sayfayı yeniden boyatmaz */
+html.app .side-body, html.app .moves, html.app .coach-box .bubble { will-change: scroll-position; overscroll-behavior: contain; }
+html.app .tile:hover, html.app .card:hover { transform: none; }

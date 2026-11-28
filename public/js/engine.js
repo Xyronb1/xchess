@@ -124,9 +124,9 @@ export class Engine {
    * Analiz işi. Ayarlar: depth, movetime, multipv, options {UCI_Elo...}, onInfo, infinite
    * Sonuç: {bestmove, lines:[{move, cp, mate, pv, depth}]}
    */
-  analyse(fen, { depth, movetime, multipv = 1, options = {}, onInfo, infinite = false, moves = [] } = {}) {
+  analyse(fen, { depth, movetime, multipv = 1, options = {}, onInfo, infinite = false, moves = [], fresh = false } = {}) {
     return new Promise((resolve, reject) => {
-      this.queue.push({ fen, depth, movetime, multipv, options, onInfo, infinite, moves, resolve, reject, lines: new Map() });
+      this.queue.push({ fen, depth, movetime, multipv, options, onInfo, infinite, moves, fresh, resolve, reject, lines: new Map() });
       this.ready.then(() => this.next(), reject);
     });
   }
@@ -139,6 +139,8 @@ export class Engine {
     const w = this.worker;
     const opts = { UCI_LimitStrength: 'false', ...job.options, MultiPV: job.multipv };
     for (const [k, v] of Object.entries(opts)) w.postMessage(`setoption name ${k} value ${v}`);
+    // fresh: hash temizlenir, sonuç önceki aramalardan bağımsız olur (inceleme her cihazda aynı çıkar)
+    if (job.fresh) w.postMessage('ucinewgame');
     w.postMessage(`position fen ${job.fen}${job.moves.length ? ' moves ' + job.moves.join(' ') : ''}`);
     if (job.infinite) w.postMessage('go infinite');
     else if (job.movetime && job.depth) w.postMessage(`go depth ${job.depth} movetime ${job.movetime}`);
@@ -161,6 +163,8 @@ export class Engine {
     try { this.worker?.terminate(); } catch { /* yok say */ }
     this.worker = null;
     if (this.current) { this.current.resolve({ bestmove: null, lines: [] }); this.current = null; }
+    // Sırada bekleyen işler de boş sonuçla biter (yoksa onları bekleyen kod asılı kalır)
+    for (const j of this.queue.splice(0)) j.resolve({ bestmove: null, lines: [] });
   }
 }
 
@@ -178,6 +182,28 @@ export function getAnalysisEngine(flavor = 'lite') {
   const e = analysisEngines[flavor];
   if (!e || e.failed) analysisEngines[flavor] = new Engine(flavor);
   return analysisEngines[flavor];
+}
+
+/** İnceleme için kaç Stockfish işçisi: çekirdek sayısına göre, tam NNUE'de bellek yüzünden en fazla 2. */
+export function reviewWorkerCount(flavor = 'lite') {
+  const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
+  const max = flavor === 'full' ? 2 : 4;
+  return Math.max(1, Math.min(max, cores - 1));
+}
+
+/**
+ * Oyun incelemesi için paralel motor havuzu. Tek iş parçacıklı Stockfish'te asıl hızlanma,
+ * pozisyonları birden çok işçiye paylaştırmaktan gelir (telefonda 3-4 kat). Derinlik aynı kalır.
+ * İlk motor paylaşılan analiz motorudur; yardımcılar iş bitince release() ile kapatılır.
+ */
+export function createReviewPool(flavor = 'lite') {
+  const main = getAnalysisEngine(flavor);
+  const helpers = [];
+  for (let i = 1; i < reviewWorkerCount(flavor); i++) helpers.push(new Engine(flavor));
+  return {
+    engines: [main, ...helpers],
+    release: () => { for (const h of helpers) h.terminate(); },
+  };
 }
 
 let fullBotEngine = null;

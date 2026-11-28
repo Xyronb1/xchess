@@ -1,0 +1,49 @@
+{
+  "name": "xchess",
+  "version": "1.0.1",
+  "description": "Unlimited offline chess training: 37 bots, Stockfish 19 game review, 300 puzzles, 251 lessons. Windows, Android and browser.",
+  "main": "server.js",
+  "scripts": {
+    "setup": "node tools/copy-vendor.mjs",
+    "postinstall": "node tools/copy-vendor.mjs",
+    "start": "node server.js",
+    "test": "node --test tests/core.test.mjs",
+    "gen-puzzles": "node tools/gen-puzzles.mjs --workers 12 --minutes 30",
+    "build-puzzles": "node tools/build-puzzles.mjs",
+    "build-lessons": "node tools/build-lessons.mjs",
+    "bot-arena": "node tools/bot-arena.mjs --games 6",
+    "build-exe": "node tools/build-exe.mjs",
+    "build-apk": "node tools/build-apk.mjs"
+  },
+  "keywords": [
+    "chess",
+    "stockfish",
+    "chess-engine",
+    "game-review",
+    "chess-puzzles",
+    "offline",
+    "android",
+    "webassembly"
+  ],
+  "author": "Xyron",
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "cm-chessboard": "^8.15.8",
+    "flag-icons": "^7.6.0",
+    "stockfish": "^19.0.1"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "postject": "^1.0.0-alpha.6"
+  },
+  "homepage": "https://github.com/Xyronb1/xchess#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xyronb1/xchess.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Xyronb1/xchess/issues"
+  }
+}

@@ -1,0 +1,10 @@
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const path = require('stockfish').findEngine(process.argv[2] || 'lite-single');
+const p = spawn(process.execPath, [path], { stdio: 'pipe' });
+let out = '';
+p.stdout.on('data', d => { out += d; if (/bestmove/.test(out)) { console.log(out.split('\n').filter(l => /option name (Skill|UCI_Elo|UCI_Limit|MultiPV|Hash|Threads)|bestmove|depth 12 /.test(l)).join('\n')); p.kill(); } });
+const t0 = Date.now();
+p.stdin.write('uci\nisready\nposition startpos moves e2e4 e7e5\ngo depth 12\n');
+p.on('exit', () => console.log('ms', Date.now() - t0));

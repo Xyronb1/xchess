@@ -1,0 +1,12 @@
+node_modules/
+tools/out/
+.env
+_to_delete/
+build/
+dist/
+public/vendor/
+*.log
+.vscode/
+.idea/
+Thumbs.db
+public/img/wood-custom.jpg

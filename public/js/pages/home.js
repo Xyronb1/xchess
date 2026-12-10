@@ -52,7 +52,7 @@ export function render(main) {
     h('p', { class: 'muted small', style: { marginTop: '26px' } }, t('home.credits', { n: BOTS.length })));
   main.append(page);
 
-  const board = createBoard(boardHolder, { movable: null, coords: false });
+  const board = createBoard(boardHolder, { movable: null });
   board.setPosition('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', { animate: false });
   board.setArrows([{ from: 'h5', to: 'f7', color: 'orange' }]);
   return () => board.destroy();

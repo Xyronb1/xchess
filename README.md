@@ -148,7 +148,7 @@ Stockfish 19 with three lines, arrows, opening names, PGN/FEN import and export,
 - **Learn from mistakes:** every mistake from your reviewed games becomes a puzzle you can re-solve later.
 - **Vision training:** find the named square against the clock to learn the board.
 - **Stats & achievements:** Elo history, win rate, best accuracy, brilliant moves and 20 achievements.
-- **13 board themes and 5 piece sets**, including a wood board and gold pieces.
+- **40 board themes and 33 piece sets**: marble, maple and mahogany inlay, ebony & ivory, granite, slate, brushed metal, leather, felt, an old-book diagram style and 24 flat colour schemes, plus 33 genuinely different piece designs (Merida, California, Cardinal, Maestro, Tatiana, Fantasy, Celtic, Pixel, Letters and more). The textured boards are generated from scratch by `tools/gen-boards.mjs`.
 - **Three languages:** English, Turkish and Russian, switchable at any time.
 - **Backups:** export and import all your progress as a single JSON file.
 
@@ -253,6 +253,8 @@ Xchess is free software under the **[GNU GPL v3.0 or later](LICENSE)**, the same
 - [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa: BSD-2-Clause
 - *cburnett* pieces by Colin M.L. Burnett: CC BY-SA 3.0. The *gold*, *wood* and *shadow* sets are recolored from them.
 - *staunty* pieces by sadsnake1, via [cm-chessboard](https://github.com/shaack/cm-chessboard): CC BY-NC-SA 4.0
+- 28 more piece sets from [lichess.org](https://github.com/lichess-org/lila), each under its own license (GPL, AGPL, MIT, Apache 2.0, CC0, CC BY, CC BY-SA, CC BY-NC-SA): see [assets/pieces/LICENSES.md](assets/pieces/LICENSES.md) for every set and author.
+- The textured board images are generated procedurally by `tools/gen-boards.mjs` and share the project's license.
 - [flag-icons](https://github.com/lipis/flag-icons): MIT
 - The *Opera Game* (Morphy vs. the Duke of Brunswick and Count Isouard, 1858) shown in the screenshots is in the public domain.
 

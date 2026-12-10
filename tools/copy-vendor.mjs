@@ -1,6 +1,6 @@
 // node_modules içinden tarayıcının ihtiyaç duyduğu dosyaları public/vendor altına kopyalar
-// ve farklı taş takımlarını üretir (Klasik, Staunty, Altın, Ahşap, Gölgeli).
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+// ve taş takımlarını hazırlar: Klasik, Staunty ve renkli türevleri üretilir, lichess setleri assets/pieces'ten kopyalanır.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOT_FLAGS } from '../public/js/data/bots.js';
@@ -94,12 +94,19 @@ try {
   writeSet('gold', recolor(cburnett, { light: ['#fbe6b0', '#d4a14a'], dark: ['#3b3530', '#0c0b0a'], detail: '#e6b964', stroke: '#4a3210', darkStroke: '#000' }));
   writeSet('wood', recolor(cburnett, { light: ['#f6e3c0', '#d8b07a'], dark: ['#7a4e2a', '#3a2210'], detail: '#f2d9ad', stroke: '#4a2e12', darkStroke: '#1f1206' }));
   writeSet('shadow', recolor(cburnett, { light: ['#ffffff', '#cfcac2'], dark: ['#5a5752', '#141312'], detail: '#e9e4da', stroke: '#1b1a18', darkStroke: '#000', shadow: true }));
+  // lichess setleri (repoda assets/pieces, lisansları LICENSES.md'de)
+  const extra = path.join(root, 'assets', 'pieces');
+  const extraSets = readdirSync(extra, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  for (const set of extraSets) {
+    for (const code of CODES) copy(path.join(extra, set, `${code}.svg`), path.join(vendor, 'pieces', set, `${code}.svg`));
+  }
   writeFileSync(path.join(vendor, 'pieces', 'LICENSES.txt'),
     'cburnett / gold / wood / shadow: Colin M.L. Burnett, GPLv2+ (chessground paketi üzerinden); renkli setler bunun türevidir.\n'
-    + 'staunty: sadsnake1 (lichess), CC BY-NC-SA 4.0 - cm-chessboard paketi üzerinden. Ticari olmayan kullanım içindir.\n');
+    + 'staunty: sadsnake1 (lichess), CC BY-NC-SA 4.0 - cm-chessboard paketi üzerinden. Ticari olmayan kullanım içindir.\n\n'
+    + readFileSync(path.join(extra, 'LICENSES.md'), 'utf8'));
 
   for (const cc of BOT_FLAGS) copy(path.join(nm, 'flag-icons', 'flags', '4x3', `${cc}.svg`), path.join(vendor, 'flags', `${cc}.svg`));
-  console.log(`Vendor hazır: chess.js, Stockfish 19, 5 taş takımı, ${BOT_FLAGS.length} bayrak.`);
+  console.log(`Vendor hazır: chess.js, Stockfish 19, ${5 + extraSets.length} taş takımı, ${BOT_FLAGS.length} bayrak.`);
 } catch (err) {
   console.error('Kopyalama hatası:', err.message);
   process.exit(1);

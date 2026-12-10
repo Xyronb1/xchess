@@ -1,26 +1,92 @@
 // Tahta temaları ve taş takımları.
 
+// Dokulu temalar iki türlü: 'wood' gibi tek doku + kare renk katmanı (light/dark yarı saydam) ya da
+// full: true olan, karelerin kendisi çizilmiş tam tahta görseli (tools/gen-boards.mjs ile üretilir).
+const full = (id, name, coordL, coordD) => ({ id, name, img: `/img/boards/${id}.jpg`, full: true, light: 'transparent', dark: 'transparent', coordL, coordD });
+
 export const BOARD_THEMES = [
+  // Ahşap
   { id: 'wood', name: { tr: 'Doğal Ahşap', en: 'Natural Wood', ru: 'Натуральное дерево' }, img: '/img/wood.jpg', imgCustom: '/img/wood-custom.jpg', light: 'rgba(255, 244, 222, 0.10)', dark: 'rgba(122, 72, 28, 0.62)', coordL: '#7a4b1f', coordD: '#f7e3c0' },
   { id: 'walnut', name: { tr: 'Ceviz', en: 'Walnut', ru: 'Орех' }, img: '/img/wood.jpg', imgCustom: '/img/wood-custom.jpg', light: 'rgba(255, 228, 186, 0.22)', dark: 'rgba(58, 30, 8, 0.74)', coordL: '#4a2a0e', coordD: '#f2d6a6' },
+  full('maple', { tr: 'Akçaağaç Kakma', en: 'Maple Inlay', ru: 'Клён' }, '#7a5228', '#f3dcae'),
+  full('mahogany', { tr: 'Maun', en: 'Mahogany', ru: 'Красное дерево' }, '#6e2a1a', '#f0c48e'),
+  full('ebony', { tr: 'Abanoz & Fildişi', en: 'Ebony & Ivory', ru: 'Эбен и слоновая кость' }, '#3a2c24', '#eee2c8'),
+  // Taş ve mermer
+  full('marble', { tr: 'Beyaz Mermer', en: 'White Marble', ru: 'Белый мрамор' }, '#6e7078', '#f0efeb'),
+  full('verde', { tr: 'Yeşil Mermer', en: 'Verde Marble', ru: 'Зелёный мрамор' }, '#1f5a45', '#eceae4'),
+  full('nero', { tr: 'Siyah & Altın Mermer', en: 'Nero Gold Marble', ru: 'Чёрный мрамор с золотом' }, '#2a2a2e', '#e9dcbf'),
+  full('rosa', { tr: 'Pembe Mermer', en: 'Rosa Marble', ru: 'Розовый мрамор' }, '#a85c5c', '#f6eeea'),
+  full('granite', { tr: 'Granit', en: 'Granite', ru: 'Гранит' }, '#4a4a50', '#e2e0dc'),
+  full('slate', { tr: 'Arduvaz', en: 'Slate', ru: 'Сланец' }, '#3c4450', '#c8d0d4'),
+  full('sandstone', { tr: 'Kumtaşı', en: 'Sandstone', ru: 'Песчаник' }, '#8a5a36', '#f0dcb8'),
+  // Diğer malzemeler
+  full('metal', { tr: 'Fırçalanmış Metal', en: 'Brushed Metal', ru: 'Шлифованный металл' }, '#4c525a', '#e2e5ea'),
+  full('leather', { tr: 'Deri', en: 'Leather', ru: 'Кожа' }, '#5a3018', '#f2d2a8'),
+  full('felt', { tr: 'Çuha', en: 'Felt', ru: 'Сукно' }, '#24603f', '#efe8d0'),
+  full('book', { tr: 'Kitap Gravürü', en: 'Book Diagram', ru: 'Книжная диаграмма' }, '#3a3026', '#f6efdc'),
+  // Düz renkler
   { id: 'gold', name: { tr: 'Altın', en: 'Gold', ru: 'Золото' }, light: '#efdcae', dark: '#a8803f', coordL: '#8a6428', coordD: '#f7e7c2' },
   { id: 'green', name: { tr: 'Yeşil', en: 'Green', ru: 'Зелёная' }, light: '#ebecd0', dark: '#779556' },
   { id: 'brown', name: { tr: 'Kahve', en: 'Brown', ru: 'Коричневая' }, light: '#f0d9b5', dark: '#b58863' },
   { id: 'sand', name: { tr: 'Kum', en: 'Sand', ru: 'Песок' }, light: '#f5e9cc', dark: '#c9a46a' },
+  { id: 'chocolate', name: { tr: 'Çikolata', en: 'Chocolate', ru: 'Шоколад' }, light: '#efd9bf', dark: '#6b4a32', coordD: '#efd9bf' },
   { id: 'blue', name: { tr: 'Mavi', en: 'Blue', ru: 'Синяя' }, light: '#dee3e6', dark: '#8ca2ad' },
   { id: 'ice', name: { tr: 'Buz', en: 'Ice', ru: 'Лёд' }, light: '#d9e7f2', dark: '#5b88b3' },
+  { id: 'navy', name: { tr: 'Lacivert', en: 'Navy', ru: 'Тёмно-синяя' }, light: '#d3dbe8', dark: '#2f4a75' },
+  { id: 'teal', name: { tr: 'Turkuaz', en: 'Teal', ru: 'Бирюза' }, light: '#d7efee', dark: '#2f9a9b' },
+  { id: 'mint', name: { tr: 'Nane', en: 'Mint', ru: 'Мята' }, light: '#e6f5ec', dark: '#6fbf95' },
+  { id: 'forest', name: { tr: 'Orman', en: 'Forest', ru: 'Лес' }, light: '#dfe8cf', dark: '#3f6b3a' },
+  { id: 'olive', name: { tr: 'Zeytin', en: 'Olive', ru: 'Оливковая' }, light: '#ecebd4', dark: '#7f8a45' },
+  { id: 'tournament', name: { tr: 'Turnuva', en: 'Tournament', ru: 'Турнирная' }, light: '#ecebe4', dark: '#4e8a5f' },
   { id: 'purple', name: { tr: 'Mor', en: 'Purple', ru: 'Фиолетовая' }, light: '#e8e3f3', dark: '#8877b7' },
+  { id: 'lavender', name: { tr: 'Lavanta', en: 'Lavender', ru: 'Лаванда' }, light: '#f1ebf7', dark: '#a68bc9' },
+  { id: 'candy', name: { tr: 'Şeker Pembe', en: 'Candy', ru: 'Конфета' }, light: '#fbe6ef', dark: '#e48aae' },
   { id: 'coral', name: { tr: 'Mercan', en: 'Coral', ru: 'Коралл' }, light: '#f1e4d4', dark: '#d27f6a' },
+  { id: 'orange', name: { tr: 'Turuncu', en: 'Orange', ru: 'Оранжевая' }, light: '#fbe5c8', dark: '#e08a3a' },
+  { id: 'cherry', name: { tr: 'Kiraz', en: 'Cherry', ru: 'Вишня' }, light: '#f3dcd4', dark: '#b5525c' },
+  { id: 'burgundy', name: { tr: 'Bordo', en: 'Burgundy', ru: 'Бордовая' }, light: '#ecdccc', dark: '#7d2a35', coordD: '#ecdccc' },
+  { id: 'cyber', name: { tr: 'Siber', en: 'Cyber', ru: 'Кибер' }, light: '#8fdcea', dark: '#7446b0', coordL: '#4b2a80', coordD: '#c6f3fb' },
   { id: 'night', name: { tr: 'Gece', en: 'Night', ru: 'Ночь' }, light: '#a8b2c2', dark: '#4f5d74', coordL: '#3d4a5f', coordD: '#d3dae6' },
   { id: 'gray', name: { tr: 'Gri', en: 'Gray', ru: 'Серая' }, light: '#c4c4c4', dark: '#7f7f7f' },
-  { id: 'tournament', name: { tr: 'Turnuva', en: 'Tournament', ru: 'Турнирная' }, light: '#ecebe4', dark: '#4e8a5f' },
+  { id: 'contrast', name: { tr: 'Siyah & Beyaz', en: 'Black & White', ru: 'Чёрно-белая' }, light: '#f2f2f2', dark: '#3a3a3a', coordL: '#3a3a3a', coordD: '#f2f2f2' },
 ];
 
+const P = (id, tr, en = tr, ru = en) => ({ id, name: { tr, en, ru }, shadow: true });
+
+/** Taş takımları: farklı modeller önce, aynı modelin renk türevleri (Altın, Ahşap, Gölgeli) sonda. */
 export const PIECE_SETS = [
-  { id: 'cburnett', name: { tr: 'Klasik', en: 'Classic', ru: 'Классика' }, shadow: true },
-  { id: 'staunty', name: { tr: 'Staunty', en: 'Staunty', ru: 'Staunty' }, shadow: true },
-  { id: 'gold', name: { tr: 'Altın', en: 'Gold', ru: 'Золото' }, shadow: true },
-  { id: 'wood', name: { tr: 'Ahşap', en: 'Wood', ru: 'Дерево' }, shadow: true },
+  P('cburnett', 'Klasik', 'Classic', 'Классика'),
+  P('merida', 'Merida'),
+  P('california', 'California'),
+  P('cardinal', 'Cardinal'),
+  P('maestro', 'Maestro'),
+  P('tatiana', 'Tatiana'),
+  P('staunty', 'Staunty'),
+  P('chessnut', 'Chessnut'),
+  P('dubrovny', 'Dubrovny'),
+  P('gioco', 'Gioco'),
+  P('fresca', 'Fresca'),
+  P('icpieces', 'IC Pieces'),
+  P('cooke', 'Cooke'),
+  P('caliente', 'Caliente'),
+  P('chessboart', 'ChessboArt'),
+  P('mpchess', 'MP Chess'),
+  P('minimal-warmth', 'Sıcak Minimal', 'Minimal Warmth', 'Тёплый минимализм'),
+  P('fantasy', 'Fantastik', 'Fantasy', 'Фэнтези'),
+  P('celtic', 'Kelt', 'Celtic', 'Кельтские'),
+  P('spatial', 'Uzaysal', 'Spatial', 'Пространственные'),
+  P('papercut', 'Kâğıt Kesme', 'Papercut', 'Вырезанные из бумаги'),
+  P('totoy', 'Totoy'),
+  P('kiwen-suwi', 'Kiwen Suwi'),
+  P('pirouetti', 'Pirouetti'),
+  P('anarcandy', 'Anarcandy'),
+  P('horsey', 'Horsey'),
+  P('rhosgfx', 'RhosGFX'),
+  P('pixel', 'Piksel', 'Pixel', 'Пиксели'),
+  P('shapes', 'Şekiller', 'Shapes', 'Фигуры-формы'),
+  P('letter', 'Harfler', 'Letters', 'Буквы'),
+  P('gold', 'Altın', 'Gold', 'Золото'),
+  P('wood', 'Ahşap', 'Wood', 'Дерево'),
   { id: 'shadow', name: { tr: 'Gölgeli', en: 'Shaded', ru: 'Объёмные' }, shadow: false },
 ];
 
@@ -54,8 +120,22 @@ export function themeImage(theme) {
   return theme.imgCustom ? `url(${theme.imgCustom}), url(${theme.img})` : `url(${theme.img})`;
 }
 
-/** Tema önizleme kutusu için arka plan stili. */
+/**
+ * Tema önizlemesi (2x2 kare) için arka plan: tam tahta görsellerinde sol üst 2x2 kare gösterilir,
+ * böylece önizleme tahtadakiyle birebir aynıdır.
+ */
 export function swatchStyle(theme) {
-  if (theme.img) return { backgroundImage: themeImage(theme) };
-  return {};
+  if (!theme.img) return {};
+  if (theme.full) return { backgroundImage: themeImage(theme), backgroundSize: '400% 400%', backgroundPosition: '0 0' };
+  return { backgroundImage: themeImage(theme), backgroundSize: 'cover' };
+}
+
+/**
+ * Taş takımı önizlemesi için seçili tahtanın üst sırasından 4 kare (açık, koyu, açık, koyu):
+ * önizlemedeki taşlar, tahtada görünecekleri zeminle gösterilir.
+ */
+export function squareStripStyle(theme, cellPx = 34) {
+  if (theme.full) return { backgroundImage: themeImage(theme), backgroundSize: `${cellPx * 8}px ${cellPx * 8}px`, backgroundPosition: '0 0' };
+  const stripes = `linear-gradient(90deg, ${theme.light} 0 25%, ${theme.dark} 25% 50%, ${theme.light} 50% 75%, ${theme.dark} 75%)`;
+  return { backgroundImage: theme.img ? `${stripes}, ${themeImage(theme)}` : stripes, backgroundSize: theme.img ? '100% 100%, cover, cover' : '100% 100%', backgroundPosition: '0 0' };
 }

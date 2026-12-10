@@ -4,7 +4,7 @@ import { getSettings, setSettings, resetAll } from '../store.js';
 import { createBoard } from '../components.js';
 import { refreshNav, route } from '../app.js';
 import { playSound } from '../sound.js';
-import { BOARD_THEMES, PIECE_SETS, pieceUrl, themeImage } from '../themes.js';
+import { BOARD_THEMES, PIECE_SETS, pieceUrl, swatchStyle, squareStripStyle } from '../themes.js';
 import { t, L, LANGS, getLang, setLang } from '../i18n.js';
 
 export function render(main) {
@@ -19,10 +19,11 @@ export function render(main) {
   const themeGrid = h('div', { class: 'theme-swatches' }, BOARD_THEMES.map((th) => h('div', {},
     h('button', {
       class: `swatch ${s.boardTheme === th.id ? 'active' : ''}`, title: L(th.name),
-      style: th.img ? { backgroundImage: themeImage(th), backgroundSize: 'cover' } : null,
+      style: swatchStyle(th),
       onclick: (e) => {
         setSettings({ boardTheme: th.id });
         themeGrid.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === e.currentTarget));
+        paintPieceStrips();
       },
     }, h('i', { style: { background: th.light } }), h('i', { style: { background: th.dark } }), h('i', { style: { background: th.dark } }), h('i', { style: { background: th.light } })),
     h('div', { class: 'swatch-label' }, L(th.name)))));
@@ -34,7 +35,15 @@ export function render(main) {
       pieceGrid.querySelectorAll('.piece-set').forEach((x) => x.classList.toggle('active', x === e.currentTarget));
       rebuildPreview();
     },
-  }, h('div', { class: 'imgs' }, ['wK', 'wN', 'bQ', 'bP'].map((code) => h('img', { src: pieceUrl(code, ps.id), alt: '' }))), L(ps.name))));
+  }, h('div', { class: 'imgs' }, ['wK', 'bQ', 'wN', 'bP'].map((code) => h('img', { src: pieceUrl(code, ps.id), alt: '', loading: 'lazy', decoding: 'async' }))), L(ps.name))));
+
+  /** Taş önizlemelerinin zemini seçili tahta teması olur (tahtada nasıl görüneceği). */
+  function paintPieceStrips() {
+    const th = BOARD_THEMES.find((x) => x.id === getSettings().boardTheme) || BOARD_THEMES[0];
+    const st = squareStripStyle(th);
+    pieceGrid.querySelectorAll('.imgs').forEach((el) => Object.assign(el.style, st));
+  }
+  paintPieceStrips();
 
   const langSel = h('div', { class: 'seg', style: { maxWidth: '420px' } }, LANGS.map((l) => h('button', {
     class: l.id === getLang() ? 'active' : '', onclick: () => { setLang(l.id); route(); },

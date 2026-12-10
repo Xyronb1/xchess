@@ -203,3 +203,18 @@ test('gizli konsol: komut çözümleme ve puan sınırları', () => {
   assert.equal(parseCommand('my elo 15x').cmd, 'unknown');
   assert.equal(parseCommand('').cmd, 'empty');
 });
+
+test('her taş takımının 12 taşı ve her dokulu temanın görseli var', async () => {
+  const { PIECE_SETS, BOARD_THEMES } = await import('../public/js/themes.js');
+  const codes = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+  assert.equal(new Set(PIECE_SETS.map((p) => p.id)).size, PIECE_SETS.length, 'taş takımı kimlikleri benzersiz');
+  assert.equal(new Set(BOARD_THEMES.map((b) => b.id)).size, BOARD_THEMES.length, 'tema kimlikleri benzersiz');
+  for (const p of PIECE_SETS) {
+    for (const c of codes) assert.ok(existsSync(new URL(`../public/vendor/pieces/${p.id}/${c}.svg`, import.meta.url)), `${p.id}/${c}.svg eksik (npm run setup)`);
+    for (const lang of ['tr', 'en', 'ru']) assert.ok(p.name[lang], `${p.id} adı (${lang})`);
+  }
+  for (const b of BOARD_THEMES) {
+    if (b.img) assert.ok(existsSync(new URL(`../public${b.img}`, import.meta.url)), `${b.img} eksik`);
+    for (const lang of ['tr', 'en', 'ru']) assert.ok(b.name[lang], `${b.id} adı (${lang})`);
+  }
+});

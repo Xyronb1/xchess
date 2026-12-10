@@ -121,13 +121,25 @@ export function estimateElo(acc) {
   return 3300;
 }
 
+const CHUNK = 5; // art arda analiz edilen pozisyon sayısı (hash paylaşımı; küçük parça = iyi yük dengesi)
+const DEPTH_COST = 1.85; // bir derinlik adımı node maliyetini yaklaşık bu kadar artırır (ölçüm)
+const MIN_DEPTH = 9;
+
 /**
  * Oyunu inceler.
- * @param {object} p { startFen, moves: uci[], engine | engines[], depth, onProgress(i, total) , signal:{cancelled} }
- * engines verilirse pozisyonlar işçiler arasında paylaştırılır (paralel). Yardımcı bir işçi
- * çalışmazsa onun pozisyonları diğerlerine geri verilir; ilk motor hata verirse inceleme hata verir.
+ * @param {object} p { startFen, moves: uci[], engine | engines[], depth, budgetMs, onProgress(i, total), signal:{cancelled} }
+ *
+ * Hız için üç şey yapılır:
+ *  - Pozisyonlar 5'lik parçalar halinde sırayla analiz edilir. Bir pozisyonun araması, sonraki
+ *    pozisyonun ağacını da hash'e yazar; sonraki arama bunu kullanır (aynı derinlikte ~3 kat az iş).
+ *    Her parça temiz hash ile başlar: sonuç işçi sayısından bağımsızdır (telefon ve PC aynı).
+ *  - MultiPV 2 yerine tek varyant aranır. İkinci en iyi hamle yalnızca "Harika" olabilecek
+ *    pozisyonlarda (oynanan hamle en iyi hamleyse), en iyi hamle dışlanarak sığ aramayla bulunur.
+ *  - budgetMs verilirse yavaş cihazda derinlik, inceleme bu sürede bitecek şekilde düşürülür.
+ * Parçalar işçiler arasında paylaştırılır. Yardımcı bir işçi bozulursa kalan pozisyonlarını
+ * diğerleri alır; ilk motor hata verirse inceleme hata verir.
  */
-export async function reviewGame({ startFen, moves, engine, engines, depth = 14, onProgress, signal }) {
+export async function reviewGame({ startFen, moves, engine, engines, depth = 14, budgetMs = null, chunk = CHUNK, onProgress, signal }) {
   const chess = new Chess(startFen);
   const fens = [chess.fen()];
   const played = [];
@@ -136,62 +148,107 @@ export async function reviewGame({ startFen, moves, engine, engines, depth = 14,
     played.push(m);
     fens.push(chess.fen());
   }
+  const ucis = played.map((m) => m.from + m.to + (m.promotion || ''));
   const pool = engines?.length ? engines : [engine];
+  // Süre ölçümü motorlar hazır olunca başlar (WASM derleme süresi bütçeye girmez)
+  await Promise.all(pool.map((e) => e.ready?.catch(() => {})));
   const evals = new Array(fens.length);
-  const retry = [];
+  const units = [];
+  for (let s = 0; s < fens.length; s += chunk) units.push({ start: s, end: Math.min(fens.length, s + chunk) });
   let done = 0;
-  // Her işçi art arda gelen pozisyonlardan bir blok alır; bloğu biten işçi, en çok işi
-  // kalan bloğun sonundan iş çalar (yük dengesi).
-  const size = Math.ceil(fens.length / pool.length);
-  const blocks = pool.map((_, k) => ({ next: k * size, end: Math.min(fens.length, (k + 1) * size) }));
-  const takeIndex = (k) => {
-    if (retry.length) return retry.pop();
-    const own = blocks[k];
-    if (own.next < own.end) return own.next++;
-    let victim = null;
-    for (const b of blocks) if (b.end - b.next > 1 && (!victim || b.end - b.next > victim.end - victim.next)) victim = b;
-    return victim ? --victim.end : -1;
+  let nodesDone = 0;
+  let normNodes = 0; // pozisyon başına node, `depth` derinliğine ölçeklenmiş
+  let normCount = 0;
+  const t0 = performance.now();
+
+  /** Kalan süreye göre bu pozisyon için derinlik. Hızlı cihazda hep `depth`. */
+  const pickDepth = () => {
+    if (!budgetMs || normCount < pool.length) return depth;
+    const elapsed = performance.now() - t0;
+    const rate = nodesDone / Math.max(1, elapsed); // tüm işçiler, node/ms
+    const perPos = normNodes / normCount;
+    const left = Math.max(budgetMs - elapsed, budgetMs * 0.1);
+    const remaining = fens.length - done;
+    for (let d = depth; d > MIN_DEPTH; d--) {
+      if ((remaining * perPos * DEPTH_COST ** (d - depth)) / rate <= left) return d;
+    }
+    return MIN_DEPTH;
   };
 
-  const evalAt = async (eng, i) => {
+  const record = (res, d) => {
+    nodesDone += res.nodes || 0;
+    normNodes += (res.nodes || 0) * DEPTH_COST ** (depth - d);
+    normCount++;
+  };
+
+  const evalAt = async (eng, i, fresh) => {
     const term = terminalEval(new Chess(fens[i]));
     if (term) return { best: term, second: null, bestMove: null, pv: [] };
-    // fresh: her pozisyon temiz hash ile; sonuç işçi sayısından bağımsız (telefon ve PC aynı inceleme)
-    const res = await eng.analyse(fens[i], { depth, multipv: 2, fresh: true });
+    const d = pickDepth();
+    const res = await eng.analyse(fens[i], { depth: d, multipv: 1, fresh });
+    record(res, d);
     const l = res.lines;
-    return {
+    const out = {
       best: l[0] ? { cp: l[0].cp, mate: l[0].mate } : { cp: 0, mate: null },
-      second: l[1] ? { cp: l[1].cp, mate: l[1].mate } : null,
+      second: null,
       bestMove: res.bestmove || l[0]?.move || null,
       pv: l[0]?.pv || [],
-      secondMove: l[1]?.move || null,
+      depth: d,
     };
+    return out;
   };
 
+  /** "Harika" kontrolü için ikinci en iyi hamlenin değeri (yalnızca gereken pozisyonlarda). */
+  const secondAt = async (eng, i) => {
+    const ev = evals[i];
+    if (i >= ucis.length || !ev || ev.bestMove !== ucis[i]) return;
+    const e = ep(ev.best);
+    if (e <= 0.2 || e >= 0.97) return; // bu aralığın dışında "Harika" verilmez
+    const others = new Chess(fens[i]).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || '')).filter((m) => m !== ucis[i]);
+    if (others.length < 2) return;
+    const d = Math.max(MIN_DEPTH - 2, (ev.depth || depth) - 2);
+    const res = await eng.analyse(fens[i], { depth: d, multipv: 1, searchmoves: others });
+    nodesDone += res.nodes || 0;
+    if (res.lines[0]) ev.second = { cp: res.lines[0].cp, mate: res.lines[0].mate };
+  };
+
+  let nextUnit = 0;
+  const runUnit = async (eng, unit) => {
+    for (let i = unit.start; i < unit.end; i++) {
+      if (signal?.cancelled) return;
+      if (!evals[i]) {
+        evals[i] = await evalAt(eng, i, i === unit.start);
+        done++;
+        onProgress?.(done, fens.length);
+      }
+      unit.start = i + 1; // bozulursa kalan kısım buradan devam eder
+    }
+    for (let i = unit.first; i < unit.end; i++) {
+      if (signal?.cancelled) return;
+      await secondAt(eng, i);
+    }
+  };
+  for (const u of units) u.first = u.start;
+  const retry = [];
   const runWorker = async (eng, k) => {
-    const isMain = k === 0;
     for (;;) {
       if (signal?.cancelled) return;
-      const i = takeIndex(k);
-      if (i < 0) return;
+      const unit = retry.pop() || units[nextUnit++];
+      if (!unit) return;
       try {
-        evals[i] = await evalAt(eng, i);
+        await runUnit(eng, unit);
       } catch (err) {
-        if (isMain) throw err;
-        retry.push(i); // yardımcı işçi bozuldu: pozisyonu diğerleri alır
+        if (k === 0) throw err;
+        retry.push(unit); // yardımcı işçi bozuldu: parçanın kalanını diğerleri alır
         return;
       }
-      done++;
-      onProgress?.(done, fens.length);
     }
   };
 
   await Promise.all(pool.map((eng, k) => runWorker(eng, k)));
   // Yardımcılar bozulup ana işçi erken bittiyse kalanları ana işçi tamamlar
   if (!signal?.cancelled && (retry.length || evals.some((e) => !e))) {
-    retry.length = 0;
-    for (let i = 0; i < fens.length; i++) if (!evals[i]) retry.push(i);
-    await runWorker(pool[0], 0);
+    for (const u of units) if (evals.slice(u.first, u.end).some((e) => !e)) await runUnit(pool[0], u);
   }
   if (signal?.cancelled) return null;
   return classify({ startFen, fens, played, evals });

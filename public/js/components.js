@@ -101,7 +101,15 @@ export class MoveList {
     this.classes = classes;
     this.render();
   }
-  setCurrent(ply) { this.current = ply; this.render(); }
+  /** Güncel hamleyi değiştirir: liste yeniden çizilmez, yalnızca işaret taşınır (uzun oyunda akıcı). */
+  setCurrent(ply) {
+    if (!this.cellByPly) { this.current = ply; this.render(); return; }
+    if (ply === this.current) { this.scrollToCurrent(); return; }
+    this.cellByPly.get(this.current)?.classList.remove('cur');
+    this.current = ply;
+    this.cellByPly.get(ply)?.classList.add('cur');
+    this.scrollToCurrent();
+  }
   /** Yatay hamle şeridinde (Android uygulaması) güncel hamleyi ortaya getirir; yoksa son hamleye gider. */
   keepCurrentVisibleX() {
     if (this.el.scrollWidth <= this.el.clientWidth + 1) return;
@@ -110,21 +118,27 @@ export class MoveList {
     this.el.scrollLeft = cur.offsetLeft - (this.el.clientWidth - cur.offsetWidth) / 2;
   }
   render() {
-    this.el.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    this.cellByPly = new Map();
     const cells = this.startBlack ? [null, ...this.sans] : this.sans;
     for (let i = 0; i < cells.length; i += 2) {
-      this.el.append(h('div', { class: 'no' }, `${this.startNumber + i / 2}.`));
+      frag.append(h('div', { class: 'no' }, `${this.startNumber + i / 2}.`));
       for (let j = 0; j < 2; j++) {
         const idx = i + j - (this.startBlack ? 1 : 0); // sans dizisindeki indeks
         const san = cells[i + j];
-        if (san === undefined || san === null) { this.el.append(h('div', { class: 'mv' }, san === null ? '...' : '')); continue; }
+        if (san === undefined || san === null) { frag.append(h('div', { class: 'mv' }, san === null ? '...' : '')); continue; }
         const cls = this.classes[idx];
         const cell = h('div', { class: `mv ${this.current === idx + 1 ? 'cur' : ''}`, onclick: () => this.onSelect?.(idx + 1) },
           cls ? svgEl(classIcon(cls, 16)) : null, san);
-        this.el.append(cell);
+        this.cellByPly.set(idx + 1, cell);
+        frag.append(cell);
       }
     }
-    const cur = this.el.querySelector('.cur');
+    this.el.replaceChildren(frag);
+    this.scrollToCurrent();
+  }
+  scrollToCurrent() {
+    const cur = this.cellByPly?.get(this.current);
     if (cur) {
       const parent = this.el.parentElement;
       if (parent && (cur.offsetTop < parent.scrollTop || cur.offsetTop > parent.scrollTop + parent.clientHeight - 30)) {

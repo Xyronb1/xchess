@@ -454,7 +454,7 @@ export function render(main) {
     (async () => {
       try {
         const rv = await reviewGame({
-          startFen: game.startFen, moves: game.moves, engines: pool.engines, depth: 10, signal,
+          startFen: game.startFen, moves: game.moves, engines: pool.engines, depth: 10, budgetMs: 4000, signal,
           onProgress: (i, n) => { prog.firstChild.style.width = `${Math.round((i / n) * 100)}%`; },
         });
         if (!rv || signal.cancelled) return;

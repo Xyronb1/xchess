@@ -8,9 +8,11 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -60,10 +62,36 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         setupEdgeToEdge(window, root);
+        requestHighRefreshRate(window);
         setupWebView();
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(START_URL);
+        }
+    }
+
+    /**
+     * 90/120 Hz ekranlarda en yüksek yenileme hızını ister. Birçok telefon, istemeyen uygulamaları
+     * 60 Hz'de tutar; WebView animasyonları ve kaydırma bu yüzden takılır gibi görünür.
+     */
+    @SuppressWarnings("deprecation")
+    private void requestHighRefreshRate(Window window) {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            Display display = getWindowManager().getDefaultDisplay();
+            Display.Mode current = display.getMode();
+            Display.Mode best = current;
+            for (Display.Mode m : display.getSupportedModes()) {
+                boolean sameSize = m.getPhysicalWidth() == current.getPhysicalWidth()
+                        && m.getPhysicalHeight() == current.getPhysicalHeight();
+                if (sameSize && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.preferredDisplayModeId = best.getModeId();
+            if (Build.VERSION.SDK_INT >= 30) params.preferredRefreshRate = best.getRefreshRate();
+            window.setAttributes(params);
+        } catch (RuntimeException ignored) {
+            // bazı cihazlar mod listesini vermez: varsayılan hızda devam
         }
     }
 

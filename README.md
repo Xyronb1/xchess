@@ -179,7 +179,7 @@ The review is built on the methods the chess world already trusts, not on made-u
 - **Accuracy** uses the open-source [Lichess accuracy algorithm](https://lichess.org/page/accuracy): per-move accuracy from win-percentage loss, combined with a volatility-weighted mean and a harmonic mean over sliding windows.
 - **Estimated performance** maps your game accuracy to an approximate rating, shown only for games with at least 8 non-book moves.
 - **Engine:** Stockfish 19 compiled to WebAssembly, either the 2 MB *lite* network or the full 99 MB NNUE network, running in Web Workers so the interface never freezes.
-- **Parallel review:** the positions of a game are split across up to four Stockfish workers (two with the full network), about 3 to 4 times faster on phones and PCs. Every position is searched with a fresh hash table, so the review is identical no matter how many cores your device has.
+- **Fast review:** an 80-move game is reviewed in about 3 seconds on a modern PC and under 8 seconds on a phone. Positions are analysed in short consecutive runs so each search reuses the previous one's hash table, only one line is searched per position (the second-best move is computed only where a *Great* move is possible), and the runs are spread across up to 8 Stockfish workers (6 on phones). The result does not depend on how many cores your device has; on slow devices the depth adapts so the review still finishes in time.
 
 **Bots** pick moves from Stockfish's top lines (MultiPV) with a softmax temperature, a rating-dependent blunder rate and a style bonus that only applies between near-equal moves. Their strength was calibrated by playing them against each other with `npm run bot-arena`.
 

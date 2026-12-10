@@ -41,8 +41,9 @@ export function formatScore(s, whitePov = true) {
 }
 
 export class Engine {
-  constructor(flavor = 'lite') {
+  constructor(flavor = 'lite', { hash = 32 } = {}) {
     this.flavor = flavor;
+    this.hash = hash;
     this.queue = [];
     this.current = null;
     this.listeners = [];
@@ -76,12 +77,14 @@ export class Engine {
         const line = typeof e.data === 'string' ? e.data : String(e.data);
         if (stage === 0 && line.startsWith('uciok')) {
           stage = 1;
-          worker.postMessage('setoption name Hash value 32');
+          worker.postMessage(`setoption name Hash value ${this.hash}`);
           worker.postMessage('isready');
         } else if (stage === 1 && line.startsWith('readyok')) {
           stage = 2;
           clearTimeout(timer);
           worker.onmessage = (ev) => this.onLine(typeof ev.data === 'string' ? ev.data : String(ev.data));
+          // Çalışırken çökerse bekleyen işler hata ile biter (yoksa onları bekleyen kod asılı kalır)
+          worker.onerror = (ev) => this.crash(new Error(ev.message || t('err.engine')));
           resolve();
         }
       };
@@ -89,9 +92,22 @@ export class Engine {
     });
   }
 
+  crash(err) {
+    this.failed = true;
+    try { this.worker?.terminate(); } catch { /* yok say */ }
+    this.worker = null;
+    const jobs = [this.current, ...this.queue.splice(0)].filter(Boolean);
+    this.current = null;
+    for (const j of jobs) j.reject(err);
+  }
+
   onLine(line) {
     const job = this.current;
     if (!job) return;
+    if (line.startsWith('info')) {
+      const n = line.match(/ nodes (\d+)/);
+      if (n) job.nodes = Number(n[1]);
+    }
     if (line.startsWith('info') && line.includes(' pv ')) {
       if (line.includes('lowerbound') || line.includes('upperbound')) return;
       const depth = Number((line.match(/ depth (\d+)/) || [])[1] || 0);
@@ -111,7 +127,7 @@ export class Engine {
         const i = lines.findIndex((l) => l.move === best);
         if (i > 0) lines.unshift(lines.splice(i, 1)[0]);
       }
-      job.resolve({ bestmove: best === '(none)' ? null : best, lines });
+      job.resolve({ bestmove: best === '(none)' ? null : best, lines, nodes: job.nodes || 0 });
       this.next();
     }
   }
@@ -121,12 +137,14 @@ export class Engine {
   }
 
   /**
-   * Analiz işi. Ayarlar: depth, movetime, multipv, options {UCI_Elo...}, onInfo, infinite
-   * Sonuç: {bestmove, lines:[{move, cp, mate, pv, depth}]}
+   * Analiz işi. Ayarlar: depth, movetime, multipv, options {UCI_Elo...}, onInfo, infinite,
+   * fresh (hash temizlenir), searchmoves (yalnızca bu hamleler aranır)
+   * Sonuç: {bestmove, lines:[{move, cp, mate, pv, depth}], nodes}
    */
-  analyse(fen, { depth, movetime, multipv = 1, options = {}, onInfo, infinite = false, moves = [], fresh = false } = {}) {
+  analyse(fen, { depth, movetime, multipv = 1, options = {}, onInfo, infinite = false, moves = [], fresh = false, searchmoves = [] } = {}) {
     return new Promise((resolve, reject) => {
-      this.queue.push({ fen, depth, movetime, multipv, options, onInfo, infinite, moves, fresh, resolve, reject, lines: new Map() });
+      if (this.failed && !this.worker) { reject(new Error(t('err.engine'))); return; }
+      this.queue.push({ fen, depth, movetime, multipv, options, onInfo, infinite, moves, fresh, searchmoves, resolve, reject, lines: new Map() });
       this.ready.then(() => this.next(), reject);
     });
   }
@@ -142,10 +160,11 @@ export class Engine {
     // fresh: hash temizlenir, sonuç önceki aramalardan bağımsız olur (inceleme her cihazda aynı çıkar)
     if (job.fresh) w.postMessage('ucinewgame');
     w.postMessage(`position fen ${job.fen}${job.moves.length ? ' moves ' + job.moves.join(' ') : ''}`);
+    const only = job.searchmoves.length ? ` searchmoves ${job.searchmoves.join(' ')}` : '';
     if (job.infinite) w.postMessage('go infinite');
-    else if (job.movetime && job.depth) w.postMessage(`go depth ${job.depth} movetime ${job.movetime}`);
-    else if (job.movetime) w.postMessage(`go movetime ${job.movetime}`);
-    else w.postMessage(`go depth ${job.depth || 12}`);
+    else if (job.movetime && job.depth) w.postMessage(`go depth ${job.depth} movetime ${job.movetime}${only}`);
+    else if (job.movetime) w.postMessage(`go movetime ${job.movetime}${only}`);
+    else w.postMessage(`go depth ${job.depth || 12}${only}`);
   }
 
   /** Bekleyen tüm işleri iptal eder, çalışanı durdurur. */
@@ -184,25 +203,28 @@ export function getAnalysisEngine(flavor = 'lite') {
   return analysisEngines[flavor];
 }
 
-/** İnceleme için kaç Stockfish işçisi: çekirdek sayısına göre, tam NNUE'de bellek yüzünden en fazla 2. */
+/**
+ * İnceleme için kaç Stockfish işçisi: çekirdek sayısına göre. Tam NNUE'de bellek yüzünden en fazla 2;
+ * Lite'ta PC'de 8, telefonda 6 (küçük çekirdekler de iş görür, bellek sınırlı).
+ */
 export function reviewWorkerCount(flavor = 'lite') {
   const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
-  const max = flavor === 'full' ? 2 : 4;
+  const app = typeof window !== 'undefined' && !!window.XchessAndroid;
+  const max = flavor === 'full' ? 2 : app ? 6 : 8;
   return Math.max(1, Math.min(max, cores - 1));
 }
 
 /**
  * Oyun incelemesi için paralel motor havuzu. Tek iş parçacıklı Stockfish'te asıl hızlanma,
- * pozisyonları birden çok işçiye paylaştırmaktan gelir (telefonda 3-4 kat). Derinlik aynı kalır.
- * İlk motor paylaşılan analiz motorudur; yardımcılar iş bitince release() ile kapatılır.
+ * pozisyonları birden çok işçiye paylaştırmaktan gelir. Tüm işçiler aynı ayarla (16 MB hash)
+ * açılır: hangi parça hangi işçiye düşerse düşsün sonuç aynı olur. İş bitince release() kapatır.
  */
 export function createReviewPool(flavor = 'lite') {
-  const main = getAnalysisEngine(flavor);
-  const helpers = [];
-  for (let i = 1; i < reviewWorkerCount(flavor); i++) helpers.push(new Engine(flavor));
+  const engines = [];
+  for (let i = 0; i < reviewWorkerCount(flavor); i++) engines.push(new Engine(flavor, { hash: 16 }));
   return {
-    engines: [main, ...helpers],
-    release: () => { for (const h of helpers) h.terminate(); },
+    engines,
+    release: () => { for (const e of engines) e.terminate(); },
   };
 }
 

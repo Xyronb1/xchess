@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="#-download"><img alt="Download" src="https://img.shields.io/badge/download-Windows%20%7C%20Android-d8ab62?style=for-the-badge&labelColor=1a1712"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-d8ab62?style=for-the-badge&labelColor=1a1712"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0 (code) / GPL-3.0 (app)" src="https://img.shields.io/badge/license-Apache--2.0%20%2F%20GPL--3.0-d8ab62?style=for-the-badge&labelColor=1a1712"></a>
   <img alt="Engine: Stockfish 19" src="https://img.shields.io/badge/engine-Stockfish%2019-d8ab62?style=for-the-badge&labelColor=1a1712">
   <img alt="Languages: EN TR RU" src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20RU-d8ab62?style=for-the-badge&labelColor=1a1712">
 </p>
@@ -247,14 +247,14 @@ Xchess never sends anything anywhere. There are no analytics, no trackers and no
 
 ## 🙏 Credits & licenses
 
-Xchess is free software under the **[GNU GPL v3.0 or later](LICENSE)**, the same license as Stockfish.
+Xchess's own code is available under the **[Apache License 2.0](LICENSE-APACHE)**. The app as a whole (web build, .exe and APK) bundles Stockfish, so it is distributed under the **[GNU GPL v3.0 or later](LICENSE)**, the same license as Stockfish. See [NOTICE](NOTICE) for exactly which files fall under which license.
 
 - [Stockfish 19](https://stockfishchess.org) by the Stockfish developers, via the [stockfish.js](https://github.com/nmrugg/stockfish.js) WebAssembly build: GPL-3.0
 - [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa: BSD-2-Clause
 - *cburnett* pieces by Colin M.L. Burnett: CC BY-SA 3.0. The *gold*, *wood* and *shadow* sets are recolored from them.
 - *staunty* pieces by sadsnake1, via [cm-chessboard](https://github.com/shaack/cm-chessboard): CC BY-NC-SA 4.0
 - 28 more piece sets from [lichess.org](https://github.com/lichess-org/lila), each under its own license (GPL, AGPL, MIT, Apache 2.0, CC0, CC BY, CC BY-SA, CC BY-NC-SA): see [assets/pieces/LICENSES.md](assets/pieces/LICENSES.md) for every set and author.
-- The textured board images are generated procedurally by `tools/gen-boards.mjs` and share the project's license.
+- The textured board images are generated procedurally by `tools/gen-boards.mjs` and are distributed with the app under GPL-3.0-or-later.
 - [flag-icons](https://github.com/lipis/flag-icons): MIT
 - The *Opera Game* (Morphy vs. the Duke of Brunswick and Count Isouard, 1858) shown in the screenshots is in the public domain.
 

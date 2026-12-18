@@ -1,0 +1,29 @@
+Xchess
+Copyright 2026 Xyron
+
+Licensing in short
+------------------
+Xchess's own code is available under the Apache License 2.0 (LICENSE-APACHE).
+The Xchess application as distributed (web build, Windows .exe, Android APK)
+bundles Stockfish and other GPL components, so the application as a whole is
+distributed under the GNU General Public License v3.0 or later (LICENSE).
+
+Covered by the Apache License 2.0
+---------------------------------
+The code written for Xchess in this repository:
+  server.js, public/ (js, css, index.html, package.json, data), desktop/,
+  android/, tools/, tests/ and Xchess-Baslat.cmd
+These files may be reused on their own under Apache 2.0. Apache 2.0 is
+compatible with GPLv3, which is how they are combined into the GPL application.
+
+Not covered by the Apache License 2.0 (each keeps its own license)
+------------------------------------------------------------------
+  - Stockfish 19 (stockfish.js WebAssembly build): GPL-3.0
+  - chessground: GPL-3.0
+  - chess.js: BSD-2-Clause
+  - cm-chessboard (staunty pieces): CC BY-NC-SA 4.0 for the piece images
+  - flag-icons: MIT
+  - Piece sets in assets/pieces/: see assets/pieces/LICENSES.md
+These are installed from npm into public/vendor/ at build time or kept in
+assets/pieces/. Images in public/img/ and docs/ are distributed with the
+application under GPL-3.0-or-later.

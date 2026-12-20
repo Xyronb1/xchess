@@ -25,6 +25,7 @@ const DEFAULT_PROFILE = {
   puzzleRating: 800,
   puzzleHistory: [],
   puzzles: {},
+  themeTraining: {},
   lessons: {},
   rush: { m3: 0, m5: 0, survival: 0 },
   vision: { best: 0 },

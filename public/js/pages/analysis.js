@@ -123,7 +123,7 @@ export function render(main, { query }) {
     engineHead.textContent = `${engine.flavor === 'full' ? 'Stockfish 19 NNUE' : 'Stockfish 19 Lite'} · ${t('an.calculating')}`;
     let lastRender = 0;
     engine.analyse(fen, {
-      depth: 24, multipv: 3,
+      depth: 24, multipv: 2,
       onInfo: (info, lines) => {
         if (my !== searchToken || destroyed) return;
         // Motor saniyede onlarca satır gönderir; listeyi en fazla ~5 kez/sn yeniden çiz
@@ -154,7 +154,11 @@ export function render(main, { query }) {
       const negative = white.mate !== null ? white.mate < 0 : white.cp < 0;
       linesEl.append(h('div', { class: 'ln', style: { cursor: 'pointer' }, title: t('an.playThis'), onclick: () => userMove({ from: l.move.slice(0, 2), to: l.move.slice(2, 4), promotion: l.move[4] }) },
         h('span', { class: `sc ${negative ? 'neg' : ''}` }, formatScore(white, true)), h('span', {}, sans.join(' '))));
-      if (l.move) arrows.push({ from: l.move.slice(0, 2), to: l.move.slice(2, 4), color: 'blue', opacity: i === 0 ? 0.9 : 0.4, width: i === 0 ? 0.17 : 0.12 });
+      // En iyi hamle kalın, ikinci öneri ince ok (ikincisi altta kalsın diye başa eklenir)
+      if (l.move) {
+        const arrow = { from: l.move.slice(0, 2), to: l.move.slice(2, 4), color: 'engine', opacity: i === 0 ? 0.9 : 0.55, width: i === 0 ? 0.24 : 0.1 };
+        if (i === 0) arrows.push(arrow); else arrows.unshift(arrow);
+      }
       if (i === 0) evalBar.set(white);
     });
     board.setArrows(arrows);

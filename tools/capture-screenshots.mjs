@@ -166,12 +166,12 @@ const DESKTOP_SCENES = {
     await go(cdp, base, '#/analysis?game=opera', 1500);
     await cdp.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
       for (let i = 0; i < 18; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); return true;`);
-    await waitFor(cdp, "document.querySelectorAll('.engine-lines .ln').length >= 3", 60000);
+    await waitFor(cdp, "document.querySelectorAll('.engine-lines .ln').length >= 2", 60000);
     await sleep(2500);
     await shot(cdp, 'analysis');
   },
   async puzzles(cdp, base) { await go(cdp, base, '#/puzzles', 1500); await shot(cdp, 'puzzles'); },
-  async puzzle(cdp, base) { await go(cdp, base, '#/puzzle/42', 2600); await shot(cdp, 'puzzle'); },
+  async puzzle(cdp, base) { await go(cdp, base, '#/puzzle/theme/mateIn2', 2600); await shot(cdp, 'puzzle'); },
   async lessons(cdp, base) { await go(cdp, base, '#/lessons', 1500); await shot(cdp, 'lessons'); },
   async stats(cdp, base) { await go(cdp, base, '#/stats', 1500); await shot(cdp, 'stats'); },
   async themes(cdp, base) {

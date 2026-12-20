@@ -4,7 +4,8 @@ import { Chess, validateFen } from 'chess.js';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATEGORIES } from './lessons-src.mjs';
+import { CATEGORIES } from './course-src.mjs';
+import { readdirSync } from 'node:fs';
 import { BOTS } from '../public/js/data/bots.js';
 import { OPENINGS } from '../public/js/data/openings.js';
 import { NodeEngine } from './engine-node.mjs';
@@ -80,7 +81,8 @@ function acceptOk(fen, accept) {
       case 'castle': return m.flags.includes('k') || m.flags.includes('q');
       case 'enpassant': return m.flags.includes('e');
       case 'block': return inCheck && m.piece !== 'k' && !m.captured;
-      default: return false;
+      case 'double': return m.flags.includes('b');
+      default: return accept.startsWith('capture:') ? m.captured === accept.slice(8) : false;
     }
   });
 }
@@ -94,28 +96,66 @@ function loadJson(name) {
 async function main() {
   const engine = new NodeEngine('lite-single');
   await engine.init({ Hash: 64 });
-  const mainPuzzles = loadJson('puzzles.json');
-  const extraPuzzles = loadJson('puzzles-extra.json');
-  if (!mainPuzzles.length) fail('bulmacalar', 'puzzles.json yok; önce build-puzzles.mjs');
-  const usedPuzzles = new Set();
+  // Lichess bulmacaları: tema dosyaları + karışık havuz (tools/import-lichess-puzzles.mjs)
+  const themeDir = path.join(dataDir, 'puzzles');
+  if (!existsSync(themeDir)) fail('bulmacalar', 'public/data/puzzles yok; önce import-lichess-puzzles.mjs');
+  const allPuzzles = new Map();
+  for (const f of existsSync(themeDir) ? readdirSync(themeDir) : []) {
+    if (!f.endsWith('.json') || f === 'index.json') continue;
+    for (const p of loadJson(path.join('puzzles', f))) allPuzzles.set(p.lid || p.id, p);
+  }
+  for (const p of loadJson('puzzles-extra.json')) allPuzzles.set(p.lid || p.id, p);
+  // Ana 300 bölüm derslerde tekrar kullanılmasın
+  const usedPuzzles = new Set(loadJson('puzzles.json').map((p) => p.lid || p.id));
+  const pool = [...allPuzzles.values()].sort((a, b) => a.rating - b.rating);
   const pickPuzzles = (themes, band, count) => {
     const fits = (p) => themes.some((t) => p.themes.includes(t));
-    const inBand = (p) => p.rating >= band[0] && p.rating < band[1];
-    const pools = [extraPuzzles.filter((p) => fits(p) && inBand(p)), mainPuzzles.filter((p) => fits(p) && inBand(p)),
-      extraPuzzles.filter(fits), mainPuzzles.filter(fits)];
+    const cands = pool.filter((p) => fits(p) && p.rating >= band[0] && p.rating < band[1] && !usedPuzzles.has(p.lid || p.id));
+    // Aralığa eşit yayılmış seçim: kolaydan zora sıralı
     const out = [];
-    for (const pool of pools) {
-      for (const p of pool.slice().sort((a, b) => a.rating - b.rating)) {
-        if (out.length >= count) break;
-        const key = p.fen + p.moves[0];
-        if (usedPuzzles.has(key) || out.some((x) => x.fen === p.fen)) continue;
-        usedPuzzles.add(key);
-        out.push({ fen: p.fen, moves: p.moves, rating: p.rating, themes: p.themes });
-      }
-      if (out.length >= count) break;
+    for (let i = 0; i < count && cands.length; i++) {
+      const p = cands[Math.floor(((i + 0.5) * cands.length) / count)] || cands[cands.length - 1];
+      if (out.includes(p)) continue;
+      usedPuzzles.add(p.lid || p.id);
+      out.push({ fen: p.fen, moves: p.moves, rating: p.rating, themes: p.themes });
     }
     return out;
   };
+
+  /** Pozisyonun motor değerlendirmesi (sıra gelen taraf açısından, mat büyük sayı). */
+  const val = (e) => (e.mate !== null ? (e.mate > 0 ? 100000 - e.mate * 100 : -100000 - e.mate * 100) : e.cp);
+  /**
+   * Çözüm doğrulama: her oyuncu hamlesi motorun en iyi hamlesi ve ikinci en iyiden belirgin üstün olmalı
+   * (son hamle matsa her mat kabul edilir). Rakip hamlesi '*' ise motorun en iyi cevabı yazılır.
+   */
+  async function verifySolution(startFen, solution, w) {
+    const c = new Chess(startFen);
+    const out = [];
+    for (let k = 0; k < solution.length; k++) {
+      const fenNow = c.fen();
+      const r = await engine.analyse(fenNow, { depth: 18, multipv: 2 });
+      let u = solution[k];
+      if (u === '*') {
+        if (k % 2 === 0) { fail(w, 'oyuncu hamlesi * olamaz'); return null; }
+        if (!r[0]) { fail(w, 'rakip cevabı bulunamadı'); return null; }
+        u = r[0].move;
+      }
+      let m;
+      try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { fail(w, `çözüm hamlesi yasadışı: ${u}`); return null; }
+      out.push(m.lan);
+      if (k % 2 === 1) continue;
+      const last = k === solution.length - 1;
+      if (last && c.isCheckmate()) continue;
+      if (!r[0] || r[0].move !== m.lan) { fail(w, `${m.san} motorun en iyisi değil (motor: ${r[0]?.move} ${r[0]?.mate !== null ? 'M' + r[0]?.mate : r[0]?.cp})`); return null; }
+      if (r[1]) {
+        const b = val(r[0]); const s2 = val(r[1]);
+        const mateBest = r[0].mate !== null && r[0].mate > 0;
+        const unique = mateBest ? !(r[1].mate !== null && r[1].mate > 0 && r[1].mate <= r[0].mate + 1) : b - s2 >= 150 || (b >= 250 && s2 < 100);
+        if (!unique) { fail(w, `${m.san} tek çözüm değil (alternatif ${r[1].move}: ${r[1].mate !== null ? 'M' + r[1].mate : r[1].cp})`); return null; }
+      }
+    }
+    return out;
+  }
 
   const output = { generated: new Date().toISOString(), categories: [] };
   let total = 0;
@@ -124,7 +164,7 @@ async function main() {
     for (let i = 0; i < cat.lessons.length; i++) {
       const src = cat.lessons[i];
       const id = `${cat.id}-${i + 1}`;
-      const where = `${id} "${src.title}"`;
+      const where = `${id} "${src.title.tr || src.title}"`;
       const steps = [];
       for (let s = 0; s < src.steps.length; s++) {
         const step = src.steps[s];
@@ -133,6 +173,12 @@ async function main() {
           case 'text': {
             const out = { type: 'text', text: tx(step.text) };
             if (step.fen || step.startMoves) { const f = resolvePosition(step, w); if (f) out.fen = f; }
+            const sq = /^[a-h][1-8]$/;
+            if (step.arrows) {
+              out.arrows = step.arrows.map((a) => { const [mvs, color = 'green'] = a.split(':'); return { from: mvs.slice(0, 2), to: mvs.slice(2, 4), color }; });
+              if (out.arrows.some((a) => !sq.test(a.from) || !sq.test(a.to))) fail(w, 'geçersiz ok');
+            }
+            if (step.marks) { out.marks = step.marks; if (step.marks.some((m) => !sq.test(m))) fail(w, 'geçersiz kare işareti'); }
             if (step.ideas) out.ideas = step.ideas.map(tx);
             steps.push(out);
             break;
@@ -147,14 +193,9 @@ async function main() {
             if (new Chess(f).isGameOver()) { fail(w, 'pozisyonda oyun bitmiş'); break; }
             const out = { type: 'find', fen: f, text: tx(step.text) };
             if (step.solution) {
-              const c = new Chess(f);
-              const sol = [];
-              let ok = true;
-              for (const u of step.solution) {
-                try { sol.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).lan); } catch { fail(w, `çözüm hamlesi yasadışı: ${u}`); ok = false; break; }
-              }
-              if (!ok) break;
-              if (sol.length % 2 === 0) fail(w, 'çözüm oyuncu hamlesiyle bitmeli (tek sayıda hamle)');
+              if (step.solution.length % 2 === 0) { fail(w, 'çözüm oyuncu hamlesiyle bitmeli (tek sayıda hamle)'); break; }
+              const sol = await verifySolution(f, step.solution, w);
+              if (!sol) break;
               out.solution = sol;
             } else if (step.accept) {
               if (!acceptOk(f, step.accept)) fail(w, `"${step.accept}" koşulunu sağlayan hamle yok`);
@@ -206,7 +247,7 @@ async function main() {
       lessons.push({ id, title: tx(src.title), desc: tx(src.desc), steps });
       total++;
     }
-    output.categories.push({ id: cat.id, name: cat.name, icon: cat.icon, lessons });
+    output.categories.push({ id: cat.id, name: cat.name, icon: cat.icon, level: cat.level, lessons });
   }
 
   // Bot repertuvarları ve açılışlar

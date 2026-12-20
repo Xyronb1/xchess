@@ -49,7 +49,7 @@ function premoveDests(code, sq) {
   return out;
 }
 
-const ARROW_COLORS = { green: '#15781bcc', red: '#882020cc', blue: '#003088cc', orange: '#e68f00cc', teal: '#26c2a3dd', yellow: '#f7c631dd' };
+const ARROW_COLORS = { green: '#15781bcc', red: '#882020cc', blue: '#003088cc', orange: '#e68f00cc', teal: '#26c2a3dd', yellow: '#f7c631dd', engine: '#3b82d6e6' };
 
 export class Board {
   /**
@@ -549,6 +549,8 @@ export class Board {
       const dr = Math.abs(rankOf(a.from) - rankOf(a.to));
       const w = a.width || 0.17;
       const id = `ah-${c.replace(/[^a-z0-9]/gi, '')}`;
+      // Ok başı çizgi kalınlığıyla ölçeklenir; ucu her kalınlıkta karenin ortasında dursun
+      const headGap = w * 1.95 + 0.05;
       const shorten = (sx, sy, ex, ey, by) => {
         const len = Math.hypot(ex - sx, ey - sy) || 1;
         return [ex - ((ex - sx) / len) * by, ey - ((ey - sy) / len) * by];
@@ -558,11 +560,11 @@ export class Board {
         const vertFirst = dr === 2;
         const mx = vertFirst ? x1 : x2;
         const my = vertFirst ? y2 : y1;
-        const [ex, ey] = shorten(mx, my, x2, y2, 0.38);
+        const [ex, ey] = shorten(mx, my, x2, y2, headGap);
         const [sx, sy] = shorten(mx, my, x1, y1, 0.0);
         markup += `<path d="M${sx},${sy} L${mx},${my} L${ex},${ey}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linejoin="round" marker-end="url(#${id})" opacity="${a.opacity ?? 1}"/>`;
       } else {
-        const [ex, ey] = shorten(x1, y1, x2, y2, 0.38);
+        const [ex, ey] = shorten(x1, y1, x2, y2, headGap);
         markup += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" marker-end="url(#${id})" opacity="${a.opacity ?? 1}"/>`;
       }
     }

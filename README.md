@@ -11,7 +11,7 @@
 
 <p align="center">
   <b>A complete chess training app that runs on your own machine.</b><br>
-  Play 37 human-like bots, get a Stockfish 19 game review after <i>every</i> game, solve 300 puzzles and work through 251 lessons.<br>
+  Play 37 human-like bots, get a Stockfish 19 game review after <i>every</i> game, solve thousands of lichess puzzles and work through 234 lessons.<br>
   No daily limits. No ads. No account. Works offline.
 </p>
 
@@ -38,8 +38,8 @@ I love Chess.com. It has the biggest community in chess, live games against real
 | What you want to do | Chess.com free | Chess.com paid | **Xchess** |
 |---|---|---|---|
 | Full Game Review | **1 per day** ([source](https://support.chess.com/en/articles/8562418-what-does-each-level-of-premium-membership-get-me)) | Unlimited on Platinum and Diamond | ✅ Unlimited, after every game |
-| Puzzles | Small daily allowance | Unlimited from Gold | ✅ 300 levels, Puzzle Rush, daily puzzle |
-| Lessons | Small daily allowance | Unlimited from Gold | ✅ 251 lessons |
+| Puzzles | Small daily allowance | Unlimited from Gold | ✅ 300 levels, 53 themes (mate in 1/2/3, forks, pins...), Puzzle Rush, daily puzzle |
+| Lessons | Small daily allowance | Unlimited from Gold | ✅ 234 lessons in 11 levels |
 | Ads | Yes | No | ✅ None |
 | Works offline | No | No | ✅ Yes |
 | Needs an account | Yes | Yes | ✅ No |
@@ -126,29 +126,29 @@ Smooth drag-and-drop with the piece centered under your cursor, click-to-move, p
 
 <p align="center"><img src="docs/screenshots/game.png" alt="Playing a bot with the live coach and evaluation bar" width="900"></p>
 
-### 🧩 300 puzzles, Puzzle Rush and a daily puzzle
-300 unique levels, every solution verified by Stockfish, with stars, hints and a puzzle rating. Puzzle Rush comes in 3-minute, 5-minute and survival modes.
+### 🧩 Real puzzles: levels, 53 themes, Puzzle Rush and a daily puzzle
+All puzzles come from the [lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), picked for quality: only well-rated, often-played puzzles with stable ratings. There are 300 levels from 400 to 2700, plus theme training in 53 themes such as *mate in 1*, *mate in 2*, *mate in 3*, back-rank, smothered and Anastasia mates, forks, pins, skewers, deflection, zugzwang and rook endgames. Every theme starts near your puzzle rating and gets harder as you go. Mating puzzles accept any mating move, like on lichess. Puzzle Rush comes in 3-minute, 5-minute and survival modes.
 
 <p align="center">
-  <img src="docs/screenshots/puzzles.png" alt="Puzzle level map" width="49%">
+  <img src="docs/screenshots/puzzles.png" alt="Puzzle hub with themes" width="49%">
   <img src="docs/screenshots/puzzle.png" alt="Solving a puzzle" width="49%">
 </p>
 
-### 📚 251 lessons
-From how the pieces move to tactics, openings, strategy and endgames, all interactive on the board.
+### 📚 234 lessons in 11 levels
+A graded course from the rules to master-level endgames: first mates, basic and intermediate tactics, opening principles, mating patterns, classic mates, endgames, strategy and advanced technique, plus an 82-opening library and famous games. Lessons explain ideas with arrows and highlighted squares, then let you practise: every "find the move" answer is checked by Stockfish to be the only good move, and the practice sets use real lichess puzzles for each theme.
 
 <p align="center"><img src="docs/screenshots/lessons.png" alt="Lesson categories" width="900"></p>
 
 ### 🔬 Analysis board
-Stockfish 19 with three lines, arrows, opening names, PGN/FEN import and export, and "play this position against a bot".
+Stockfish 19 with its two best moves shown as a thick and a thin arrow, opening names, PGN/FEN import and export, and "play this position against a bot".
 
-<p align="center"><img src="docs/screenshots/analysis.png" alt="Analysis board with three engine lines" width="900"></p>
+<p align="center"><img src="docs/screenshots/analysis.png" alt="Analysis board with the engine's two best moves" width="900"></p>
 
 ### And more
 - **Learn from mistakes:** every mistake from your reviewed games becomes a puzzle you can re-solve later.
 - **Vision training:** find the named square against the clock to learn the board.
 - **Stats & achievements:** Elo history, win rate, best accuracy, brilliant moves and 20 achievements.
-- **40 board themes and 33 piece sets**: marble, maple and mahogany inlay, ebony & ivory, granite, slate, brushed metal, leather, felt, an old-book diagram style and 24 flat colour schemes, plus 33 genuinely different piece designs (Merida, California, Cardinal, Maestro, Tatiana, Fantasy, Celtic, Pixel, Letters and more). The textured boards are generated from scratch by `tools/gen-boards.mjs`.
+- **62 board themes and 40 piece sets**: oak, maple, mahogany, cherry wood, bamboo and driftwood, white, green, rose and black-gold marble, onyx, lapis lazuli, jade, granite, basalt, slate, travertine, brushed metal, copper, leather, felt, denim, an old-book diagram, a blueprint and 34 flat colour schemes, plus 40 genuinely different piece designs (Merida, Leipzig, Alpha, California, Cardinal, Maestro, Firi, Şahî, Fantasy, Celtic, Pixel, xkcd, Letters and more). The textured boards are generated from scratch by `tools/gen-boards.mjs`.
 - **Three languages:** English, Turkish and Russian, switchable at any time.
 - **Backups:** export and import all your progress as a single JSON file.
 
@@ -174,7 +174,8 @@ The same app as a native APK, tuned for phones: every board screen fits on one s
 The review is built on the methods the chess world already trusts, not on made-up scores.
 
 - **Move classification** uses expected points, the same idea chess.com describes for its own reviews. Each evaluation is turned into a win probability, and the drop caused by your move decides the class: *excellent* below 2%, *good* below 5%, *inaccuracy* below 10%, *mistake* below 20%, *blunder* above that.
-- **Brilliant** means a real sacrifice: the engine's main line shows you giving up material (a piece or more), and the move is still the best move or almost as good, in a position that wasn't already completely won. **Great** is the only good move in a position where everything else loses ground.
+- **Brilliant** is either a sound sacrifice (you give up a piece or more, either at once or in the engine's main line, and the move is still the best or nearly the best) or a hard-to-find quiet only move: a non-capturing, non-checking move that keeps a winning position while the second-best move throws most of it away. Already completely won positions don't count. **Great** is the only good move in a position where everything else loses ground.
+- **Explanations are about your actual move.** The coach looks at the position itself (forks, pins, hanging pieces, threats, recaptures, promotions, passed pawns, mating nets) and says what your move did, what the opponent threatens, and what the better move would have achieved, with the evaluation swing.
 - **Miss** marks a chance to punish your opponent's mistake that you didn't take. **Book** moves come from a built-in opening tree, and **Forced** moves are the only legal move.
 - **Accuracy** uses the open-source [Lichess accuracy algorithm](https://lichess.org/page/accuracy): per-move accuracy from win-percentage loss, combined with a volatility-weighted mean and a harmonic mean over sliding windows.
 - **Estimated performance** maps your game accuracy to an approximate rating, shown only for games with at least 8 non-book moves.
@@ -216,7 +217,7 @@ npm start        # http://localhost:3000
 | `npm run build-exe` | Builds `dist/Xchess.exe` (a Node single-executable app with every game file embedded) |
 | `npm run build-apk` | Builds and signs `dist/Xchess.apk` without Gradle (needs a JDK and the Android SDK) |
 | `npm run bot-arena` | Plays the bots against each other to check their strength |
-| `npm run gen-puzzles` / `build-puzzles` / `build-lessons` | Regenerates and verifies the puzzle and lesson data |
+| `npm run import-puzzles` / `build-lessons` | Imports the lichess puzzles (needs `lichess_db_puzzle.csv.zst` next to the repo) and builds and verifies the lessons |
 | `node tools/capture-screenshots.mjs` | Recreates the screenshots in this README with headless Chrome |
 
 <details>
@@ -228,7 +229,7 @@ public/            The app itself (vanilla JavaScript ES modules, no framework, 
   js/review.js     Move classification, accuracy and coach comments
   js/botplayer.js  How the bots choose their moves
   js/engine.js     Stockfish 19 (WebAssembly) in a Web Worker
-  data/            300 puzzles and 251 lessons (generated and verified by tools/)
+  data/            lichess puzzles (levels + 53 themes) and 234 lessons (verified by tools/)
 desktop/           Entry point of the Windows .exe
 android/           Android shell: a WebView that serves the app from inside the APK
 tools/             Build scripts: exe, apk, puzzles, lessons, bot arena, screenshots
@@ -253,8 +254,9 @@ Xchess's own code is available under the **[Apache License 2.0](LICENSE-APACHE)*
 - [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa: BSD-2-Clause
 - *cburnett* pieces by Colin M.L. Burnett: CC BY-SA 3.0. The *gold*, *wood* and *shadow* sets are recolored from them.
 - *staunty* pieces by sadsnake1, via [cm-chessboard](https://github.com/shaack/cm-chessboard): CC BY-NC-SA 4.0
-- 28 more piece sets from [lichess.org](https://github.com/lichess-org/lila), each under its own license (GPL, AGPL, MIT, Apache 2.0, CC0, CC BY, CC BY-SA, CC BY-NC-SA): see [assets/pieces/LICENSES.md](assets/pieces/LICENSES.md) for every set and author.
+- 35 more piece sets from [lichess.org](https://github.com/lichess-org/lila), each under its own license (GPL, AGPL, MIT, Apache 2.0, CC0, CC BY, CC BY-SA, CC BY-NC-SA, freeware): see [assets/pieces/LICENSES.md](assets/pieces/LICENSES.md) for every set and author.
 - The textured board images are generated procedurally by `tools/gen-boards.mjs` and are distributed with the app under GPL-3.0-or-later.
+- Puzzles from the [lichess.org open database](https://database.lichess.org/#puzzles): CC0. Imported with `npm run import-puzzles`.
 - [flag-icons](https://github.com/lipis/flag-icons): MIT
 - The *Opera Game* (Morphy vs. the Duke of Brunswick and Count Isouard, 1858) shown in the screenshots is in the public domain.
 

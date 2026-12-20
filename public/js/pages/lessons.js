@@ -9,6 +9,7 @@ import { ICONS } from '../icons.js';
 import { soundForMove, playSound } from '../sound.js';
 import { refreshNav } from '../app.js';
 import { t, L } from '../i18n.js';
+import { themeGoal } from '../data/puzzle-data.js';
 
 let lessonsCache = null;
 async function loadLessons() {
@@ -40,7 +41,9 @@ function renderList(main, data) {
     h('div', { class: 'lesson-cats' }, data.categories.map((cat) => {
       const cd = cat.lessons.filter((l) => done[l.id]).length;
       return h('section', {},
-        h('h2', {}, `${cat.icon} ${L(cat.name)} `, h('span', { class: 'muted', style: { fontSize: '15px' } }, `${cd}/${cat.lessons.length}`)),
+        h('h2', {}, h('span', { class: 'cat-ico' }, cat.icon), L(cat.name),
+          cat.level ? h('span', { class: `tier t${cat.level}` }, t(`les.tier${cat.level}`)) : h('span', { class: 'tier' }, t('les.library')),
+          h('span', { class: 'cnt' }, `${cd}/${cat.lessons.length}`)),
         h('div', { class: 'lesson-list' }, cat.lessons.map((l, i) => h('a', { class: `lesson-item ${done[l.id] ? 'done' : ''}`, href: `#/lesson/${l.id}` },
           h('div', { class: 'num' }, done[l.id] ? '✓' : i + 1),
           h('div', { style: { minWidth: 0 } }, h('div', { class: 't' }, L(l.title)), h('div', { class: 'd' }, L(l.desc)))))));
@@ -55,6 +58,8 @@ function renderLesson(main, data, id) {
   if (idx < 0) { location.hash = '#/lessons'; return null; }
   const lesson = all[idx];
   const nextLesson = all[idx + 1];
+  const firstTask = lesson.steps.find((st) => st.type !== 'text' && st.fen);
+  const lessonSide = firstTask ? firstTask.fen.split(' ')[1] : 'w';
   let stepIndex = 0;
   let stepDone = false;
   let destroyed = false;
@@ -124,7 +129,7 @@ function renderLesson(main, data, id) {
     setStatus('', '');
     board.setArrows([]);
     board.setBadge(null, null);
-    for (const cls of ['hint', 'wrong', 'right', 'target']) board.setSquareClass(cls, []);
+    for (const cls of ['hint', 'wrong', 'right', 'target', 'mark']) board.setSquareClass(cls, []);
     board.set({ movable: null, onMove: null, getDests: null });
     prevBtn.disabled = i === 0;
     nextBtn.disabled = true;
@@ -141,7 +146,11 @@ function renderLesson(main, data, id) {
 
   const STEP_RENDERERS = {
     text(step) {
-      if (step.fen) { board.setOrientation(step.fen.split(' ')[1] === 'b' && lesson.cat.id !== 'openings' ? 'black' : 'white'); board.setPosition(step.fen); }
+      // Anlatım diyagramı dersin oyuncu tarafından gösterilir (diyagramdaki sıra kimde olursa olsun)
+      if (step.fen) { board.setOrientation(lessonSide === 'b' && lesson.cat.id !== 'openings' ? 'black' : 'white'); board.setPosition(step.fen); }
+      // Anlatımı tahtada göster: oklar ve vurgulu kareler
+      if (step.arrows) board.setArrows(step.arrows.map((a) => ({ ...a, color: a.color || 'green' })));
+      if (step.marks) board.setSquareClass('mark', step.marks);
       content.append(textBlock(L(step.text), step.ideas ? h('ul', {}, step.ideas.map((x) => h('li', {}, L(x)))) : null));
       markStepDone();
     },
@@ -198,7 +207,8 @@ function renderLesson(main, data, id) {
           case 'castle': return m.flags.includes('k') || m.flags.includes('q');
           case 'enpassant': return m.flags.includes('e');
           case 'block': return inCheck && m.piece !== 'k' && !m.captured;
-          default: return false;
+          case 'double': return m.flags.includes('b');
+          default: return step.accept.startsWith('capture:') ? m.captured === step.accept.slice(8) : false;
         }
       };
       const my = token;
@@ -512,7 +522,8 @@ function renderLesson(main, data, id) {
             if (k === list.length - 1) nextPuzzleBtn.textContent = t('les.finishSet');
           },
         });
-        setStatus('', runner.playerColor === 'w' ? t('common.whiteToMove') : t('common.blackToMove'));
+        const mate = ['mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'mateIn5'].find((m) => list[k].themes?.includes(m));
+        setStatus('', `${runner.playerColor === 'w' ? t('common.whiteToMove') : t('common.blackToMove')}. ${mate ? themeGoal(mate) : t('puz.findBest')}`);
         runner.start();
       }
       load();

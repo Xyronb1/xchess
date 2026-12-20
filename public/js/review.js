@@ -2,9 +2,8 @@
 import { Chess } from '../vendor/chess.js';
 import { expectedPoints, negate, formatScore } from './engine.js';
 import { bookPrefixes, openingName } from './data/openings.js';
-import { t, L } from './i18n.js';
-
-const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+import { t, L, getLang } from './i18n.js';
+import { moveFacts, factLines, bestLine, sacrificeInfo, isQuiet } from './coach.js';
 
 /** Bir pozisyonu, oyun bitmişse motor yerine kurallarla değerlendirir. */
 function terminalEval(chess) {
@@ -19,29 +18,6 @@ function ep(score) {
   return expectedPoints(score);
 }
 
-function materialOf(chess, color) {
-  let sum = 0;
-  for (const row of chess.board()) for (const p of row) if (p) sum += (p.color === color ? 1 : -1) * VALUES[p.type];
-  return sum;
-}
-
-/**
- * Fedakârlık miktarı: hamleden önceki malzeme ile, motorun ana varyantında rakibin cevabı
- * ve bizim karşılığımızdan (2 yarım hamle) sonraki malzeme farkı. Rakibin ilk cevabı bir alma olmalı.
- */
-function sacrificeValue(fenBefore, move, pvAfter, moverColor) {
-  const pv = pvAfter || [];
-  if (!pv.length) return 0;
-  const c = new Chess(fenBefore);
-  const base = materialOf(c, moverColor);
-  c.move(move);
-  const victim = c.get(pv[0].slice(2, 4));
-  if (!victim || victim.color !== moverColor || victim.type === 'p') return 0;
-  for (const uci of pv.slice(0, 2)) {
-    try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { break; }
-  }
-  return base - materialOf(c, moverColor);
-}
 function legalMoveCount(fen) {
   return new Chess(fen).moves().length;
 }
@@ -287,14 +263,20 @@ export function classify({ startFen, fens, played, evals }) {
 
     let cls;
     const legalCount = legalMoveCount(fens[i]);
-    const sac = sacrificeValue(fens[i], move.san, after.pv, mover);
+    const sac = sacrificeInfo(fens[i], move, after.pv);
     const forcedMate = after.best && after.best.mate !== null && after.best.mate < 0; // rakip mat ediliyor
     const epSecond = before.second ? ep(before.second) : null;
     const prev = results[i - 1];
 
+    // Parlak: ya sağlam bir fedakârlık ya da bulunması zor, sessiz ve avantajı koruyan tek hamle
+    let brilliantKind = null;
+    if ((isBest || loss <= 0.02) && sac.value >= 2 && (epBefore < 0.97 || (forcedMate && sac.value >= 3)) && epAfter >= 0.5 && !afterChess.isCheckmate()) brilliantKind = 'sac';
+    else if (isBest && legalCount >= 3 && epSecond !== null && epBefore - epSecond >= 0.25 && epBefore >= 0.6 && epBefore < 0.97 && epSecond <= 0.55 && isQuiet(fens[i], move)) brilliantKind = 'only';
+    if (legalCount === 1 || inBook) brilliantKind = null;
+
     if (legalCount === 1) cls = 'forced';
     else if (inBook) cls = 'book';
-    else if ((isBest || loss <= 0.02) && sac >= 2 && (epBefore < 0.97 || (forcedMate && sac >= 3)) && epAfter >= 0.5 && !afterChess.isCheckmate()) cls = 'brilliant';
+    else if (brilliantKind) cls = 'brilliant';
     else if (isBest && legalCount >= 3 && epSecond !== null && epBefore - epSecond >= 0.15 && epBefore > 0.2 && epBefore < 0.97) cls = 'great';
     else if (isBest) cls = 'best';
     else if (loss < 0.02) cls = 'excellent';
@@ -315,7 +297,8 @@ export function classify({ startFen, fens, played, evals }) {
       bestMove: before.bestMove, bestSan: sanOf(fens[i], before.bestMove), bestPv: pvToSan(fens[i], before.pv, 5),
       to: move.to, from: move.from,
     };
-    r.comment = explain(r, { move, fens, i, evals, afterChess, sac, book: inBook ? openingName(sanHist) : null });
+    r.brilliantKind = cls === 'brilliant' ? brilliantKind : null;
+    r.comment = explain(r, { move, fens, i, evals, played, afterChess, sac, book: inBook ? openingName(sanHist) : null });
     results.push(r);
   }
 
@@ -347,37 +330,56 @@ const pick = (arr, seed) => arr[seed % arr.length];
  * Koç yorumu. Dil bağımsız saklanır: [[anahtar, parametreler], ...]; ekranda renderComment ile çevrilir.
  * Parametrelerde piece/pieceAcc taş kodudur ve çeviride taş adına dönüşür.
  */
-function explain(r, { move, fens, i, evals, afterChess, sac, book }) {
+function explain(r, { move, fens, i, evals, played, afterChess, sac, book }) {
   const seed = i * 7 + move.to.charCodeAt(1);
   const best = r.bestSan;
-  const pv = r.bestPv;
   if (afterChess.isCheckmate()) return [['coach.mate']];
+  const before = evals[i];
   const replyUci = evals[i + 1]?.bestMove;
   const replySan = replyUci ? sanOf(fens[i + 1], replyUci) : null;
   const afterBest = evals[i + 1]?.best;
   const oppMate = afterBest && afterBest.mate !== null && afterBest.mate > 0 ? afterBest.mate : null;
+  const myMate = afterBest && afterBest.mate !== null && afterBest.mate < 0 ? -afterBest.mate : null;
   let threat = null;
   if (replyUci) {
     const cap = afterChess.get(replyUci.slice(2, 4));
     if (oppMate) threat = oppMate === 1 ? ['coach.threatMate1', { reply: replySan }] : ['coach.threatMateN', { reply: replySan, n: oppMate }];
-    else if (cap && cap.color === move.color) threat = ['coach.threatCapture', { reply: replySan, sq: replyUci.slice(2, 4), pieceAcc: cap.type }];
+    else if (cap && cap.color === move.color && cap.type !== 'p') threat = ['coach.threatCapture', { reply: replySan, sq: replyUci.slice(2, 4), pieceAcc: cap.type }];
   }
   const hanging = afterChess.attackers(move.to, move.color === 'w' ? 'b' : 'w').length > 0 && afterChess.attackers(move.to, move.color).length === 0 && move.piece !== 'p' && move.piece !== 'k';
-  const hang = hanging ? ['coach.hanging', { sq: move.to, piece: move.piece }] : null;
-  const evalStr = formatScore(move.color === 'w' ? evals[i].best : negate(evals[i].best), true);
+  const hang = hanging && !(threat && replyUci && replyUci.slice(2, 4) === move.to) ? ['coach.hanging', { sq: move.to, piece: move.piece }] : null;
+  const facts = moveFacts(fens[i], move, { ply: i, prevMove: played[i - 1] });
+  const did = (n) => factLines(facts, n);
+  const mateLine = myMate ? ['coach.f.mateIn', { n: myMate }] : null;
+  const why = () => bestLine({
+    fen: fens[i], bestUci: r.bestMove, bestSan: best, pv: before?.pv, pvSan: r.bestPv,
+    mateIn: before?.best?.mate > 0 ? before.best.mate : null, mover: move.color,
+  });
+  // Değerlendirme değişimi (beyaz açısından, değerlendirme çubuğuyla aynı)
+  let swing = null;
+  if (before?.best && afterBest && !afterChess.isGameOver()) {
+    const wBefore = move.color === 'w' ? before.best : negate(before.best);
+    const wAfter = move.color === 'w' ? negate(afterBest) : afterBest;
+    swing = ['coach.swing', { a: formatScore(wBefore, true), b: formatScore(wAfter, true) }];
+  }
+  // Her parça ya tek satır ['anahtar', {..}] ya da satır listesidir
+  const out = (...parts) => parts.flatMap((x) => (!x ? [] : typeof x[0] === 'string' ? [x] : x)).filter(Boolean);
 
   switch (r.cls) {
     case 'book': return book ? [['coach.book', { name: book }]] : [['coach.bookNoName']];
     case 'forced': return [['coach.forced']];
-    case 'brilliant': return [[sac >= 5 ? 'coach.brilliantBig' : 'coach.brilliant']];
-    case 'great': return [[pick(['coach.great1', 'coach.great2'], seed)]];
-    case 'best': return [[pick(['coach.best1', 'coach.best2', 'coach.best3'], seed)]];
-    case 'excellent': return [[pick(['coach.excellent1', 'coach.excellent2'], seed), { best }]];
-    case 'good': return [['coach.good', { best }]];
-    case 'inaccuracy': return [['coach.inaccuracy'], threat || ['coach.lostSome'], ['coach.better', { best, pv }]];
-    case 'mistake': return [['coach.mistake'], hang, threat, ['coach.bestWas', { best, pv }]].filter(Boolean);
-    case 'miss': return [['coach.miss', { best, pv }]];
-    case 'blunder': return [['coach.blunder'], hang, threat || ['coach.worse'], ['coach.rightWas', { best, eval: evalStr }]].filter(Boolean);
+    case 'brilliant':
+      return r.brilliantKind === 'sac' && sac.type
+        ? out([['coach.brilliantSac', { pieceAcc: sac.type, sq: sac.sq }]], mateLine)
+        : out([['coach.brilliantOnly']], did(1), mateLine);
+    case 'great': return out([[pick(['coach.great1', 'coach.great2'], seed)]], did(2), mateLine);
+    case 'best': return out([[pick(['coach.best1', 'coach.best2', 'coach.best3'], seed)]], mateLine || did(2));
+    case 'excellent': return out([[pick(['coach.excellent1', 'coach.excellent2'], seed), { best }]], did(1));
+    case 'good': return out([['coach.good', { best }]], did(1));
+    case 'inaccuracy': return out([['coach.inaccuracy']], threat, why(), swing);
+    case 'mistake': return out([['coach.mistake']], hang, threat, why(), swing);
+    case 'miss': return out([['coach.missHead']], why(), swing);
+    case 'blunder': return out([['coach.blunder']], hang, threat || ['coach.worse'], why(), swing);
     default: return [];
   }
 }
@@ -389,10 +391,19 @@ export function renderComment(c) {
   return c.map(([key, params]) => {
     if (!params) return t(key);
     const p = {};
-    for (const [k, v] of Object.entries(params)) p[k] = v && typeof v === 'object' ? L(v) : v;
-    if (p.piece) p.piece = t(`piece.${p.piece}`);
-    if (p.pieceAcc) p.pieceAcc = t(`piece.acc.${p.pieceAcc}`);
-    return t(key, p);
+    for (const [k, v] of Object.entries(params)) {
+      let val = v && typeof v === 'object' ? L(v) : v;
+      // Taş kodları çekimli taş adına dönüşür: xxxAcc -> belirtme, xxxDat -> yönelme, piece/xxxPiece -> yalın
+      if (typeof val === 'string' && /^[pnbrqk]$/.test(val)) {
+        if (k.endsWith('Acc')) val = t(`piece.acc.${val}`);
+        else if (k.endsWith('Dat')) val = t(`piece.dat.${val}`);
+        else if (k === 'piece' || k.endsWith('Piece')) val = t(`piece.${val}`);
+      }
+      p[k] = val;
+    }
+    const text = t(key, p);
+    // Cümle taş adıyla başlıyorsa büyük harfle başlat (Türkçede i -> İ)
+    return /^[a-h][1-8]/.test(text) ? text : text.charAt(0).toLocaleUpperCase(getLang()) + text.slice(1);
   }).join(' ');
 }
 

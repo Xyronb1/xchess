@@ -222,7 +222,7 @@ const endgames = [
 ].map(([title, text, step]) => ({ title, desc: text.split('.')[0], steps: [T(text), step] }));
 
 // ---------------------------------------------------------------- STRATEJİ
-const strategy = [
+export const strategy = [
   { title: 'Gelişim avantajını kullan', desc: 'Önde olduğunda merkezi aç', steps: [
     T('Gelişimde öndeysen merkezi açarak taşlarının gücünü kullan. Rakip gelişmeden önce saldır; zaman geçtikçe avantaj kaybolur.'),
     B(mv('e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5 c3 Nf6'), 'Beyazsın: gelişim avantajını kullanan hamleyi bul.', 60),
@@ -323,7 +323,7 @@ const strategy = [
 ];
 
 // ---------------------------------------------------------------- ÜNLÜ OYUNLAR / TUZAKLAR
-const famous = [
+export const famous = [
   { title: 'Opera Oyunu (Morphy, 1858)', desc: 'Paris operasında oynanan şaheser', side: 'w', moves: 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#',
     text: 'Paul Morphy, bir opera gösterisi sırasında Brunswick Dükü ve Kont Isouard\'a karşı oynadı. Hızlı gelişim, açık hatlar ve fedakârlıkların ders kitabı.' },
   { title: 'Ölümsüz Oyun (Anderssen, 1851)', desc: 'İki kale, fil ve vezir feda!', side: 'w', moves: 'e4 e5 f4 exf4 Bc4 Qh4+ Kf1 b5 Bxb5 Nf6 Nf3 Qh6 d3 Nh5 Nh4 Qg5 Nf5 c6 g4 Nf6 Rg1 cxb5 h4 Qg6 h5 Qg5 Qf3 Ng8 Bxf4 Qf6 Nc3 Bc5 Nd5 Qxb2 Bd6 Bxg1 e5 Qxa1+ Ke2 Na6 Nxg7+ Kd8 Qf6+ Nxf6 Be7#',
@@ -402,7 +402,7 @@ const LINE_TEXT = {
   en: (name, side) => `Play the moves of the ${name} as ${side === 'w' ? 'White' : 'Black'}. Your opponent's replies come automatically.`,
   ru: (name, side) => `Сыграй ходы дебюта «${name}» за ${side === 'w' ? 'белых' : 'чёрных'}. Ответы соперника делаются автоматически.`,
 };
-const openings = OPENINGS.map((o) => ({
+export const openings = OPENINGS.map((o) => ({
   title: o.name,
   desc: per((l) => `${o.eco} · ${SIDE[o.side][l]}`),
   steps: [

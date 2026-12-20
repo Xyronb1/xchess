@@ -32,6 +32,18 @@ export const BOARD_SPECS = {
   leather: { light: { type: 'leather', base: [208, 162, 110] }, dark: { type: 'leather', base: [108, 60, 34] } },
   felt: { light: { type: 'felt', base: [228, 220, 192] }, dark: { type: 'felt', base: [36, 104, 70] } },
   book: { light: { type: 'paper', base: [243, 235, 214] }, dark: { type: 'hatch', base: [243, 235, 214], ink: [58, 48, 38] } },
+  oak: { light: { type: 'wood', base: [228, 196, 142], ring: [200, 160, 102], freq: 10 }, dark: { type: 'wood', base: [160, 112, 62], ring: [118, 76, 38], freq: 9 } },
+  cherrywood: { light: { type: 'wood', base: [236, 190, 150], ring: [210, 150, 110], freq: 6 }, dark: { type: 'wood', base: [150, 62, 44], ring: [104, 34, 24], freq: 6 } },
+  bamboo: { light: { type: 'wood', base: [236, 222, 164], ring: [214, 196, 128], freq: 3, contrast: 0.7 }, dark: { type: 'wood', base: [150, 136, 70], ring: [112, 100, 44], freq: 3 } },
+  driftwood: { light: { type: 'wood', base: [214, 210, 200], ring: [186, 180, 168], freq: 8, contrast: 0.7 }, dark: { type: 'wood', base: [118, 112, 104], ring: [86, 80, 74], freq: 8 } },
+  onyx: { light: { type: 'marble', base: [232, 228, 214], vein: [170, 160, 132], cloud: [214, 208, 190] }, dark: { type: 'marble', base: [30, 46, 40], vein: [120, 160, 130], cloud: [16, 28, 24] } },
+  lapis: { light: { type: 'marble', base: [236, 234, 240], vein: [170, 176, 200], cloud: [218, 218, 228] }, dark: { type: 'marble', base: [30, 52, 120], vein: [214, 182, 96], cloud: [18, 34, 90] } },
+  jade: { light: { type: 'marble', base: [226, 238, 224], vein: [170, 200, 170], cloud: [206, 226, 204] }, dark: { type: 'marble', base: [58, 130, 94], vein: [180, 226, 196], cloud: [36, 98, 68] } },
+  travertine: { light: { type: 'sand', base: [238, 226, 204], spot: [214, 198, 170] }, dark: { type: 'sand', base: [176, 150, 116], spot: [146, 120, 88] } },
+  basalt: { light: { type: 'granite', base: [168, 168, 170], spot: [110, 110, 114], spot2: [210, 210, 212] }, dark: { type: 'granite', base: [44, 44, 48], spot: [16, 16, 18], spot2: [96, 96, 100] } },
+  copper: { light: { type: 'metal', base: [226, 196, 170] }, dark: { type: 'metal', base: [150, 84, 50] } },
+  denim: { light: { type: 'felt', base: [214, 222, 232] }, dark: { type: 'felt', base: [46, 70, 110] } },
+  blueprint: { light: { type: 'paper', base: [226, 234, 244] }, dark: { type: 'hatch', base: [226, 234, 244], ink: [34, 70, 130] } },
 };
 
 /** Sayfa içinde çalışır: bir temayı canvas'a çizip JPEG data URL döndürür. */

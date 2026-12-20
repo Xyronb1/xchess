@@ -144,7 +144,7 @@ test('PuzzleRunner: doğru hamle çözer, yanlış hamle hata sayar', async () =
   assert.equal(calls.solved, 1);
 });
 
-test('derlenmiş veri dosyaları: 300 bulmaca ve 250+ ders', { skip: !existsSync(new URL('../public/data/lessons.json', import.meta.url)) }, () => {
+test('derlenmiş veri dosyaları: 300 bulmaca ve 230+ ders', { skip: !existsSync(new URL('../public/data/lessons.json', import.meta.url)) }, () => {
   const puzzles = JSON.parse(readFileSync(new URL('../public/data/puzzles.json', import.meta.url), 'utf8'));
   assert.equal(puzzles.length, 300);
   assert.equal(new Set(puzzles.map((p) => p.fen + p.moves[0])).size, 300);
@@ -154,7 +154,7 @@ test('derlenmiş veri dosyaları: 300 bulmaca ve 250+ ders', { skip: !existsSync
   }
   const lessons = JSON.parse(readFileSync(new URL('../public/data/lessons.json', import.meta.url), 'utf8'));
   const count = lessons.categories.reduce((a, c) => a + c.lessons.length, 0);
-  assert.ok(count >= 250, `ders sayısı ${count}`);
+  assert.ok(count >= 230, `ders sayısı ${count}`);
   const titles = lessons.categories.flatMap((c) => c.lessons.map((l) => l.title.tr || l.title));
   assert.equal(new Set(titles).size, titles.length, 'ders başlıkları benzersiz olmalı');
 });

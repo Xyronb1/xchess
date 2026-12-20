@@ -24,6 +24,8 @@ Not covered by the Apache License 2.0 (each keeps its own license)
   - cm-chessboard (staunty pieces): CC BY-NC-SA 4.0 for the piece images
   - flag-icons: MIT
   - Piece sets in assets/pieces/: see assets/pieces/LICENSES.md
+  - Puzzles in public/data/puzzles.json, puzzles-extra.json and public/data/puzzles/:
+    lichess.org open puzzle database (https://database.lichess.org/#puzzles), CC0
 These are installed from npm into public/vendor/ at build time or kept in
 assets/pieces/. Images in public/img/ and docs/ are distributed with the
 application under GPL-3.0-or-later.

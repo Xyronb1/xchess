@@ -8,7 +8,11 @@ const DEFAULT_SETTINGS = {
   boardTheme: 'wood',
   pieceSet: 'cburnett',
   sound: true,
-  animMs: 160,
+  soundPack: 'notes',
+  pickSound: true,
+  haptics: true,
+  effects: 'full',
+  animMs: 180,
   coords: true,
   showDests: true,
   autoQueen: false,
@@ -44,6 +48,8 @@ if (IS_APP && !storage.get('appLiteEngine', false)) {
   storage.set('settings', settings);
   storage.set('appLiteEngine', true);
 }
+// Eski varsayılan (160) ayar listesinde yoktu ve "Kapalı" görünüyordu
+if (settings.animMs === 160) settings.animMs = DEFAULT_SETTINGS.animMs;
 // Eski sürümün varsayılan adı kişiseldi; değiştirilmemişse yeni varsayılana çevir
 if (settings.username === 'Xyron') {
   settings.username = DEFAULT_SETTINGS.username;

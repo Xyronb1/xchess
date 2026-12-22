@@ -176,8 +176,8 @@ const DESKTOP_SCENES = {
   async stats(cdp, base) { await go(cdp, base, '#/stats', 1500); await shot(cdp, 'stats'); },
   async themes(cdp, base) {
     await go(cdp, base, '#/settings', 1500);
-    // Tema ızgarası üstte, taş takımlarının başı altta görünsün
-    await cdp.eval("document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.theme-swatches')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -24); return true;");
+    // Hazır kombinler üstte, tema ızgarası altta görünsün
+    await cdp.eval("document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.combo-box')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -24); return true;");
     await sleep(700);
     await shot(cdp, 'themes');
   },

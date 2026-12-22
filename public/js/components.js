@@ -1,19 +1,28 @@
 // Oyun, inceleme ve analiz ekranlarının ortak parçaları.
-import { h, svgEl } from './util.js';
+import { h, svgEl, IS_APP } from './util.js';
 import { pieceUrl, Board } from './board.js';
 import { classIcon, ICONS } from './icons.js';
 import { formatScore, expectedPoints } from './engine.js';
 import { getSettings } from './store.js';
+import { playSound } from './sound.js';
 import { t } from './i18n.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 
+const HAPTIC_MS = { pick: 8, premove: 14, illegal: 28 };
+
+/** Taşa dokunma hissi: ses, telefonda ayrıca kısa titreşim. */
+function boardFeel(kind) {
+  playSound(kind);
+  if (IS_APP && getSettings().haptics) navigator.vibrate?.(HAPTIC_MS[kind] || 0);
+}
+
 /** Ayarlara göre yapılandırılmış tahta oluşturur. */
 export function createBoard(container, opts = {}) {
   const s = getSettings();
   return new Board(container, {
-    coords: s.coords, animMs: s.animMs, showDests: s.showDests, autoQueen: s.autoQueen, premove: s.premove, ...opts,
+    coords: s.coords, animMs: s.animMs, showDests: s.showDests, autoQueen: s.autoQueen, premove: s.premove, effects: s.effects, onFeel: boardFeel, ...opts,
   });
 }
 

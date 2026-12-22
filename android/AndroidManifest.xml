@@ -3,6 +3,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.xchess.app">
 
+    <!-- Taşı tutunca kısa titreşim (Ayarlar > Titreşim) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:label="Xchess"
         android:icon="@mipmap/ic_launcher"

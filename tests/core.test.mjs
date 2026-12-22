@@ -218,3 +218,32 @@ test('her taş takımının 12 taşı ve her dokulu temanın görseli var', asyn
     for (const lang of ['tr', 'en', 'ru']) assert.ok(b.name[lang], `${b.id} adı (${lang})`);
   }
 });
+
+test('zincirleme ön hamle: sırayla uygulanır, taşı alınan ön hamlede zincir kesilir', async () => {
+  const { parsePlacement, applyPremoves, premoveDests } = await import('../public/js/board.js');
+  const base = parsePlacement('r3k2r/pP6/8/8/8/8/4P3/R3K2R b KQkq - 0 1');
+  const chain = [{ from: 'e1', to: 'g1', code: 'wK' }, { from: 'b7', to: 'b8', code: 'wP' }, { from: 'f1', to: 'f7', code: 'wR' }];
+  const { position, valid } = applyPremoves(base, chain);
+  assert.equal(valid, 3);
+  assert.equal(position.get('g1'), 'wK', 'rokta şah');
+  assert.equal(position.get('f7'), 'wR', 'roktan çıkan kale sonraki ön hamlede oynar');
+  assert.equal(position.has('h1'), false);
+  assert.equal(position.get('b8'), 'wQ', 'son sıraya varan piyon vezir görünür');
+  assert.equal(base.get('e1'), 'wK', 'gerçek pozisyon değişmez');
+  const captured = new Map(base);
+  captured.set('b7', 'bR');
+  assert.equal(applyPremoves(captured, chain).valid, 1, 'piyon alındı: yalnızca ilk ön hamle kalır');
+  assert.ok(premoveDests('wK', 'e1', base).includes('c1'));
+  base.delete('a1');
+  assert.equal(premoveDests('wK', 'e1', base).includes('c1'), false, 'kale yoksa rok ön hamlesi yok');
+});
+
+test('hazır kombinler var olan tahta, taş ve ses paketine bağlı', async () => {
+  const { COMBOS, BOARD_THEMES, PIECE_SETS } = await import('../public/js/themes.js');
+  const { SOUND_PACKS } = await import('../public/js/sound.js');
+  for (const c of COMBOS) {
+    assert.ok(BOARD_THEMES.some((b) => b.id === c.board), `${c.id}: tahta ${c.board}`);
+    assert.ok(PIECE_SETS.some((p) => p.id === c.pieces), `${c.id}: taş ${c.pieces}`);
+    assert.ok(SOUND_PACKS.includes(c.sound), `${c.id}: ses ${c.sound}`);
+  }
+});

@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'img', 'boards');
 
 /**
- * Her tema: açık ve koyu kare malzemesi. type: wood | marble | granite | metal | leather | felt | paper | hatch | slate | sand
+ * Her tema: açık ve koyu kare malzemesi. type: aşağıdaki MATERIALS anahtarlarından biri (wood, marble, tile, kilim, cracks...).
  * Renkler [r, g, b]. tiles: kareler ayrı parça gibi (her karede farklı desen + ince derz).
  */
 export const BOARD_SPECS = {
@@ -44,6 +44,19 @@ export const BOARD_SPECS = {
   copper: { light: { type: 'metal', base: [226, 196, 170] }, dark: { type: 'metal', base: [150, 84, 50] } },
   denim: { light: { type: 'felt', base: [214, 222, 232] }, dark: { type: 'felt', base: [46, 70, 110] } },
   blueprint: { light: { type: 'paper', base: [226, 234, 244] }, dark: { type: 'hatch', base: [226, 234, 244], ink: [34, 70, 130] } },
+  // Desenli temalar: motif taşların okunmasını bozmasın diye düşük karşıtlıkta tutulur
+  iznik: { light: { type: 'tile', base: [240, 241, 236], ink: [74, 128, 186], leaf: [70, 160, 160], accent: [204, 92, 72], k: 0.42 }, dark: { type: 'tile', base: [36, 84, 150], ink: [132, 178, 220], leaf: [64, 164, 176], accent: [226, 130, 100], k: 0.5 } },
+  kilim: { light: { type: 'kilim', base: [234, 214, 178], bands: [[214, 176, 126], [222, 192, 148], [204, 150, 112]] }, dark: { type: 'kilim', base: [142, 44, 40], bands: [[112, 30, 34], [162, 66, 46], [84, 34, 48]] } },
+  mosaic: { light: { type: 'mosaic', base: [230, 218, 194], alt: [212, 192, 160], grout: [186, 174, 152] }, dark: { type: 'mosaic', base: [58, 112, 122], alt: [38, 82, 100], grout: [34, 58, 66] } },
+  terrazzo: { light: { type: 'terrazzo', base: [240, 236, 228], chips: [[214, 170, 150], [176, 190, 180], [222, 200, 150], [196, 190, 190]] }, dark: { type: 'terrazzo', base: [98, 116, 112], chips: [[214, 170, 150], [62, 80, 78], [150, 168, 158], [200, 176, 128]] } },
+  topo: { light: { type: 'topo', base: [240, 230, 204], line: [190, 164, 118] }, dark: { type: 'topo', base: [122, 132, 86], line: [84, 96, 56] } },
+  lava: { light: { type: 'cracks', base: [196, 180, 166], alt: [168, 150, 138], crack: [214, 120, 60], width: 0.05, k: 0.55 }, dark: { type: 'cracks', base: [48, 38, 38], alt: [28, 22, 24], crack: [255, 128, 34], width: 0.07, k: 1 } },
+  glacier: { light: { type: 'cracks', base: [232, 243, 249], alt: [208, 228, 240], crack: [255, 255, 255], width: 0.06, k: 0.9 }, dark: { type: 'cracks', base: [84, 144, 184], alt: [52, 108, 154], crack: [196, 230, 244], width: 0.05, k: 0.7 } },
+  ocean: { light: { type: 'water', base: [186, 226, 226], deep: [150, 206, 212], glint: [240, 253, 250] }, dark: { type: 'water', base: [26, 104, 138], deep: [12, 66, 104], glint: [110, 198, 210] } },
+  nightsky: { light: { type: 'sky', base: [170, 182, 210], cloud: [204, 210, 228], star: 0.0012 }, dark: { type: 'sky', base: [28, 34, 74], cloud: [70, 66, 124], star: 0.004 } },
+  honeycomb: { light: { type: 'hex', base: [252, 228, 158], wall: [226, 182, 88] }, dark: { type: 'hex', base: [206, 132, 36], wall: [152, 86, 18] } },
+  carbon: { light: { type: 'weave', base: [186, 190, 196], alt: [160, 164, 172] }, dark: { type: 'weave', base: [62, 64, 70], alt: [34, 35, 40] } },
+  sakura: { light: { type: 'petal', base: [251, 240, 240], petal: [244, 200, 212] }, dark: { type: 'petal', base: [178, 104, 128], petal: [214, 146, 166] } },
 };
 
 /** Sayfa içinde çalışır: bir temayı canvas'a çizip JPEG data URL döndürür. */
@@ -65,7 +78,19 @@ function paintBoard(spec, size, quality, seed0) {
       return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
     };
     const fbm = (x, y, oct = 5) => { let s = 0; let amp = 0.5; let f = 1; let norm = 0; for (let o = 0; o < oct; o++) { s += amp * n2(x * f, y * f); norm += amp; amp *= 0.5; f *= 2.03; } return s / norm; };
-    return { n2, fbm };
+    /** En yakın iki hücre merkezine uzaklık (Voronoi): [f1, f2, hücre rastgelesi, dx, dy] */
+    const cell = (x, y, jitter = 1) => {
+      const xi = Math.floor(x); const yi = Math.floor(y);
+      let f1 = 9; let f2 = 9; let id = 0; let dx = 0; let dy = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const h = perm[(perm[(xi + i) & 255] + yi + j) & 255];
+        const cx = xi + i + 0.5 + (vals[h] - 0.5) * jitter; const cy = yi + j + 0.5 + (vals[perm[h + 1]] - 0.5) * jitter;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < f1) { f2 = f1; f1 = d; id = vals[perm[h + 7]]; dx = x - cx; dy = y - cy; } else if (d < f2) f2 = d;
+      }
+      return [f1, f2, id, dx, dy];
+    };
+    return { n2, fbm, cell };
   };
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -154,8 +179,117 @@ function paintBoard(spec, size, quality, seed0) {
       const inkFade = 0.85 + 0.15 * N.fbm(x * 0.02 + 4, y * 0.02, 2);
       return mix(paper, m.ink, line * inkFade);
     },
+    /** Çini: sırlı karo, sekiz yapraklı orta motif ve köşelerde çeyrek çiçekler */
+    tile(x, y, N, m, t) {
+      const u = (x + 0.5) / T * 2 - 1; const v = (y + 0.5) / T * 2 - 1;
+      const soft = (d, w) => clamp(0.5 - d / w);
+      const flower = (px0, py0, R, turn) => {
+        const r = Math.hypot(px0, py0); const a = Math.atan2(py0, px0);
+        const edge = R * (0.8 + 0.2 * Math.cos(8 * a + turn));
+        return [r - edge, r, a];
+      };
+      let c = shade(m.base, 0.96 + 0.07 * N.fbm(x * 0.012 + t.ox, y * 0.012 + t.oy, 3));
+      const put = (col, amt) => { c = mix(c, col, clamp(amt) * m.k); };
+      const [d1, r1] = flower(u, v, 0.66, 0);
+      put(m.ink, soft(Math.abs(d1) - 0.012, 0.03));
+      const [d2] = flower(u, v, 0.5, Math.PI);
+      put(m.leaf, soft(d2, 0.03) * 0.55);
+      const [d3] = flower(u, v, 0.27, 0);
+      put(m.ink, soft(d3, 0.03));
+      put(m.accent, soft(r1 - 0.1, 0.03));
+      const [d4, r4] = flower(1 - Math.abs(u), 1 - Math.abs(v), 0.44, 0);
+      put(m.ink, soft(Math.abs(d4) - 0.012, 0.03));
+      put(m.leaf, soft(r4 - 0.26, 0.03) * 0.8);
+      put(m.accent, soft(r4 - 0.09, 0.03));
+      return c;
+    },
+    /** Kilim: basamaklı baklava deseni + dokuma sıraları */
+    kilim(x, y, N, m, t) {
+      const step = T / 16;
+      const cx = Math.floor(x / step); const cy = Math.floor(y / step);
+      const d = Math.floor(Math.abs(cx - 7.5) + Math.abs(cy - 7.5) + 0.01);
+      let c = m.base;
+      if (d <= 1) c = m.bands[2]; else if (d <= 3) c = m.base; else if (d <= 5) c = m.bands[0]; else if (d <= 6) c = m.bands[1]; else if (d >= 13) c = m.bands[2]; else if (d >= 11) c = m.bands[1];
+      const weft = 0.94 + 0.08 * Math.abs(Math.sin((y / T) * Math.PI * 32 + (Math.floor(x / 4) % 2) * 1.2));
+      return shade(c, weft * (0.95 + 0.07 * t.rand()) * (0.95 + 0.1 * N.n2(x * 0.02, y * 0.2)));
+    },
+    mosaic(x, y, N, m, t) {
+      const [f1, f2, id] = N.cell(x / T * 9 + 20, y / T * 9 + 20, 0.42);
+      const c = shade(mix(m.base, m.alt, id), 0.94 + 0.1 * N.n2(x * 0.08 + id * 50, y * 0.08) - f1 * 0.06);
+      return mix(m.grout, c, clamp((f2 - f1 - 0.05) * 9));
+    },
+    terrazzo(x, y, N, m, t) {
+      const c = shade(m.base, 0.97 + 0.05 * t.rand());
+      const wx = x / T * 7 + N.n2(x * 0.05, y * 0.05) * 0.5; const wy = y / T * 7 + N.n2(x * 0.05 + 9, y * 0.05) * 0.5;
+      const [f1, f2, id] = N.cell(wx + 20, wy + 20, 1);
+      if (id < 0.3) return c;
+      const chip = m.chips[Math.floor(id * 97) % m.chips.length];
+      return mix(c, chip, clamp((f2 - f1 - 0.16) * 14) * clamp((0.2 + id * 0.3 - f1) * 14) * 0.85);
+    },
+    /** Eş yükselti eğrileri: tahta genelinde kesintisiz arazi */
+    topo(x, y, N, m, t) {
+      const h = t.G.fbm(t.gx * 0.0042, t.gy * 0.0042, 3) * 16;
+      const d = Math.abs(h - Math.round(h));
+      const bold = Math.round(h) % 4 === 0 ? 1 : 0.6;
+      return mix(shade(m.base, 0.96 + 0.05 * t.rand()), m.line, clamp(1.25 - d * (bold === 1 ? 9 : 14)) * bold);
+    },
+    /** Çatlaklar kareler arasında sürer (lav, buzul) */
+    cracks(x, y, N, m, t) {
+      const warp = t.G.fbm(t.gx * 0.012, t.gy * 0.012, 3) * 1.4;
+      const [f1, f2, id] = t.G.cell(t.gx / T * 1.7 + warp + 20, t.gy / T * 1.7 - warp + 20, 1);
+      const [g1, g2] = t.G.cell(t.gx / T * 4.3 + warp + 60, t.gy / T * 4.3 + 60, 1);
+      let c = mix(m.base, m.alt, clamp(id * 0.7 + N.fbm(x * 0.03, y * 0.03, 4) * 0.6 - 0.2));
+      const main = clamp(1 - (f2 - f1) / m.width); const glow = clamp(1 - (f2 - f1) / (m.width * 5));
+      const fine = clamp(1 - (g2 - g1) / (m.width * 1.1));
+      c = mix(c, m.crack, clamp(main + glow * glow * 0.35 + fine * 0.3) * m.k);
+      return shade(c, 0.97 + 0.05 * t.rand());
+    },
+    /** Sığ su: iç içe ışık ağları */
+    water(x, y, N, m, t) {
+      const w = t.G.fbm(t.gx * 0.008, t.gy * 0.008, 3) * 1.8;
+      const [a1, a2] = t.G.cell(t.gx / T * 2.6 + w + 20, t.gy / T * 2.6 + w * 0.6 + 20, 1);
+      const [b1, b2] = t.G.cell(t.gx / T * 4.1 - w + 90, t.gy / T * 4.1 + 90, 1);
+      const net = Math.pow(clamp(1 - (a2 - a1) * 2.2), 4) * 0.75 + Math.pow(clamp(1 - (b2 - b1) * 2.4), 4) * 0.3;
+      return mix(mix(m.base, m.deep, t.G.fbm(t.gx * 0.005 + 40, t.gy * 0.005, 3)), m.glint, clamp(net) * 0.62);
+    },
+    sky(x, y, N, m, t) {
+      const c = mix(m.base, m.cloud, clamp((t.G.fbm(t.gx * 0.0045, t.gy * 0.0065, 6) - 0.4) * 2.4));
+      const s = t.rand();
+      if (s < m.star) return mix(c, [255, 250, 232], 0.55 + 0.45 * t.rand());
+      return c;
+    },
+    /** Bal peteği: altıgen ızgarada duvara uzaklık */
+    hex(x, y, N, m, t) {
+      const k = 5 / T; const px0 = t.gx * k; const py0 = t.gy * k; const h = Math.sqrt(3);
+      const wrap = (v0, p) => ((v0 % p) + p) % p - p / 2;
+      const a = [wrap(px0, 1), wrap(py0, h)]; const b = [wrap(px0 - 0.5, 1), wrap(py0 - h / 2, h)];
+      const q = a[0] ** 2 + a[1] ** 2 < b[0] ** 2 + b[1] ** 2 ? a : b;
+      const wall = 0.5 - Math.max(Math.abs(q[0]), Math.abs(q[0]) * 0.5 + Math.abs(q[1]) * (h / 2));
+      const c = mix(m.wall, m.base, clamp((wall - 0.02) * 12));
+      return shade(c, 0.95 + 0.1 * clamp(0.5 - q[1]) + 0.04 * N.n2(x * 0.03, y * 0.03));
+    },
+    /** Karbon fiber: ikiye iki çapraz dokuma */
+    weave(x, y, N, m, t) {
+      const s = T / 16; const i = Math.floor(x / s); const j = Math.floor(y / s);
+      const over = (((i + j) % 4) + 4) % 4 < 2;
+      const along = over ? (x % s) / s : (y % s) / s;
+      const fibre = 0.95 + 0.08 * Math.abs(Math.sin((over ? y : x) / s * Math.PI * 4));
+      return shade(over ? m.base : m.alt, (0.86 + 0.24 * Math.sin(along * Math.PI)) * fibre);
+    },
+    petal(x, y, N, m, t) {
+      const c = shade(m.base, 0.98 + 0.03 * N.fbm(x * 0.02 + t.ox, y * 0.02, 3));
+      const [, , id, dx, dy] = N.cell(x / T * 3.2 + 20, y / T * 3.2 + 20, 0.9);
+      if (id < 0.42) return c;
+      const a = id * 40; const px0 = dx * Math.cos(a) + dy * Math.sin(a); const py0 = -dx * Math.sin(a) + dy * Math.cos(a);
+      const size = 0.17 + id * 0.1; const v = py0 / size;
+      if (Math.abs(v) > 1) return c;
+      // Uçta küçük çentikli yaprak
+      const half = size * 0.62 * Math.sqrt(1 - v * v) * (1 - v * 0.25) ; const notch = v < -0.72 ? clamp(1 - Math.abs(px0) / 0.03) : 0;
+      return mix(c, m.petal, clamp((half - Math.abs(px0)) * 40) * (1 - notch) * (0.75 + 0.25 * v));
+    },
   };
 
+  const G = makeNoise(seed0 + 5000); // tahta genelinde ortak gürültü (kareler arası kesintisiz desenler)
   for (let ty = 0; ty < 8; ty++) {
     for (let tx = 0; tx < 8; tx++) {
       const light = (tx + ty) % 2 === 0; // a8 (sol üst) açık kare
@@ -163,10 +297,11 @@ function paintBoard(spec, size, quality, seed0) {
       const seed = seed0 + ty * 8 + tx + (light ? 0 : 1000);
       const N = makeNoise(seed);
       const rand = mulberry(seed * 7919);
-      const t = { ox: rand() * 10, oy: rand() * 10, dir: (tx + ty) % 4 < 2 ? 0 : 1, rand };
+      const t = { ox: rand() * 10, oy: rand() * 10, dir: (tx + ty) % 4 < 2 ? 0 : 1, rand, G, gx: 0, gy: 0 };
       const fn = MATERIALS[m.type];
       for (let y = 0; y < T; y++) {
         for (let x = 0; x < T; x++) {
+          t.gx = tx * T + x; t.gy = ty * T + y;
           let c = fn(x, y, N, m, t);
           // İnce derz: karenin kenarında hafif koyulaşma (kakma/fayans hissi)
           const edge = Math.min(x, y, T - 1 - x, T - 1 - y);

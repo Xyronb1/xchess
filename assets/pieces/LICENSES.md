@@ -27,7 +27,6 @@ and are redistributed unchanged under their own licenses, as listed in lila's CO
 | minimal-warmth | blunder_reign | CC BY-NC-SA 4.0 |
 | chessboart | Michał Fudalej / ChessboArt | CC BY-NC-SA 4.0 |
 
-CC BY-NC-SA sets are for non-commercial use only.
 | firi | James Faure (https://github.com/jfaure/Firi-pieceset) | CC BY 4.0 |
 | xkcd | Randall Munroe (https://xkcd.com/about) | CC BY-NC-SA 2.5 |
 | shahi-ivory-brown | Tamer Karatekin | Şahî Chess & Shatranj Font License v1.0 (free for personal and commercial use, no modification) |
@@ -35,3 +34,10 @@ CC BY-NC-SA sets are for non-commercial use only.
 | chess7 | Style-7 (http://www.styleseven.com/) | freeware |
 | companion | David L. Brown | freeware |
 | leipzig | Armando Hernandez Marroquin | freeware |
+
+CC BY-NC-SA sets are for non-commercial use only.
+
+# Xchess originals
+
+obsidian, ruby, sapphire, emerald, coral, mint, mustard, origami, origami-ice, origami-fire, medal and medal-copper
+are drawn from scratch by `tools/gen-pieces.mjs` and are part of this project, under the project license.

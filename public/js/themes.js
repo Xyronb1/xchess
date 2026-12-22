@@ -36,6 +36,19 @@ export const BOARD_THEMES = [
   full('leather', { tr: 'Deri', en: 'Leather', ru: 'Кожа' }, '#5a3018', '#f2d2a8'),
   full('felt', { tr: 'Çuha', en: 'Felt', ru: 'Сукно' }, '#24603f', '#efe8d0'),
   full('book', { tr: 'Kitap Gravürü', en: 'Book Diagram', ru: 'Книжная диаграмма' }, '#3a3026', '#f6efdc'),
+  // Desenli
+  full('iznik', { tr: 'İznik Çinisi', en: 'Iznik Tile', ru: 'Изникская плитка' }, '#24549a', '#f2f4f2'),
+  full('kilim', { tr: 'Kilim', en: 'Kilim', ru: 'Килим' }, '#8e2c28', '#f3dfb8'),
+  full('mosaic', { tr: 'Roma Mozaiği', en: 'Roman Mosaic', ru: 'Римская мозаика' }, '#26525f', '#f0e6ce'),
+  full('terrazzo', { tr: 'Terrazzo', en: 'Terrazzo', ru: 'Терраццо' }, '#4a5e5a', '#f4f0e8'),
+  full('topo', { tr: 'Arazi Haritası', en: 'Topographic Map', ru: 'Топографическая карта' }, '#5c6838', '#f4ecd2'),
+  full('lava', { tr: 'Lav', en: 'Lava', ru: 'Лава' }, '#4a2a1e', '#ffc089'),
+  full('glacier', { tr: 'Buzul', en: 'Glacier', ru: 'Ледник' }, '#2f6a96', '#f2fafe'),
+  full('ocean', { tr: 'Okyanus', en: 'Ocean', ru: 'Океан' }, '#0f5478', '#dff6f4'),
+  full('nightsky', { tr: 'Yıldızlı Gece', en: 'Starry Night', ru: 'Звёздная ночь' }, '#262e62', '#e2e6f4'),
+  full('honeycomb', { tr: 'Bal Peteği', en: 'Honeycomb', ru: 'Медовые соты' }, '#8a4c08', '#fff0c0'),
+  full('carbon', { tr: 'Karbon Fiber', en: 'Carbon Fiber', ru: 'Карбон' }, '#2c2e34', '#e0e3e8'),
+  full('sakura', { tr: 'Kiraz Çiçeği', en: 'Cherry Blossom', ru: 'Сакура' }, '#8e4664', '#fdf0f3'),
   // Düz renkler
   { id: 'gold', name: { tr: 'Altın', en: 'Gold', ru: 'Золото' }, light: '#efdcae', dark: '#a8803f', coordL: '#8a6428', coordD: '#f7e7c2' },
   { id: 'green', name: { tr: 'Yeşil', en: 'Green', ru: 'Зелёная' }, light: '#ebecd0', dark: '#779556' },
@@ -70,10 +83,20 @@ export const BOARD_THEMES = [
   { id: 'sepia', name: { tr: 'Sepya', en: 'Sepia', ru: 'Сепия' }, light: '#eadfc8', dark: '#9c8061' },
   { id: 'neon', name: { tr: 'Neon Yeşil', en: 'Neon Lime', ru: 'Неон' }, light: '#f1f7d6', dark: '#6aa121' },
   { id: 'rose-gold', name: { tr: 'Rose Gold', en: 'Rose Gold', ru: 'Розовое золото' }, light: '#f6e4dc', dark: '#b7786a' },
+  { id: 'terracotta', name: { tr: 'Kiremit', en: 'Terracotta', ru: 'Терракота' }, light: '#f6e2d0', dark: '#b9603c', coordD: '#fdeee0' },
+  { id: 'sage', name: { tr: 'Adaçayı', en: 'Sage', ru: 'Шалфей' }, light: '#eef0e4', dark: '#94a88c' },
+  { id: 'lemon', name: { tr: 'Limon', en: 'Lemon', ru: 'Лимон' }, light: '#fdf6cf', dark: '#d9b93a', coordL: '#a3861a' },
+  { id: 'graphite', name: { tr: 'Grafit', en: 'Graphite', ru: 'Графит' }, light: '#8b9098', dark: '#45494f', coordL: '#33363b', coordD: '#c9ced6' },
+  { id: 'plum', name: { tr: 'Mürdüm', en: 'Plum', ru: 'Слива' }, light: '#eadfe6', dark: '#6b3a5b', coordD: '#eadfe6' },
+  { id: 'lagoon', name: { tr: 'Lagün', en: 'Lagoon', ru: 'Лагуна' }, light: '#fbeed6', dark: '#3fa9a4' },
+  { id: 'dusk', name: { tr: 'Alacakaranlık', en: 'Dusk', ru: 'Сумерки' }, light: '#f7cfb4', dark: '#5a5a92', coordD: '#fbe0cf' },
+  { id: 'flamingo', name: { tr: 'Flamingo & Lacivert', en: 'Flamingo & Navy', ru: 'Фламинго и синий' }, light: '#ffd8d3', dark: '#33507e', coordD: '#ffe4e0' },
   { id: 'contrast', name: { tr: 'Siyah & Beyaz', en: 'Black & White', ru: 'Чёрно-белая' }, light: '#f2f2f2', dark: '#3a3a3a', coordL: '#3a3a3a', coordD: '#f2f2f2' },
 ];
 
 const P = (id, tr, en = tr, ru = en) => ({ id, name: { tr, en, ru }, shadow: true });
+/** Xchess'in kendi takımları (tools/gen-pieces.mjs). chips: alınan taşın kırık parçalarının rengi [beyaz, siyah] */
+const OWN = (id, tr, en, ru, chips) => ({ ...P(id, tr, en, ru), chips });
 
 /** Taş takımları: farklı modeller önce, aynı modelin renk türevleri (Altın, Ahşap, Gölgeli) sonda. */
 export const PIECE_SETS = [
@@ -114,9 +137,39 @@ export const PIECE_SETS = [
   P('chess7', 'Chess7'),
   P('shahi-ivory-brown', 'Şahî', 'Shahi', 'Шахи'),
   P('xkcd', 'xkcd'),
+  OWN('obsidian', 'Obsidyen & Altın', 'Obsidian & Gold', 'Обсидиан и золото', ['#efe3cb', '#d9a441']),
+  OWN('ruby', 'Yakut & İnci', 'Ruby & Pearl', 'Рубин и жемчуг', ['#f3e6e4', '#b51f31']),
+  OWN('sapphire', 'Safir & Gümüş', 'Sapphire & Silver', 'Сапфир и серебро', ['#dfe7f1', '#2c58bd']),
+  OWN('emerald', 'Zümrüt & Fildişi', 'Emerald & Ivory', 'Изумруд и слоновая кость', ['#ece6cb', '#178058']),
+  OWN('coral', 'Mercan & Gece', 'Coral & Night', 'Коралл и ночь', ['#ffd9bf', '#37497c']),
+  OWN('mint', 'Nane & Vişne', 'Mint & Cherry', 'Мята и вишня', ['#c9efdc', '#a8324f']),
+  OWN('mustard', 'Hardal & Grafit', 'Mustard & Graphite', 'Горчица и графит', ['#f3bf45', '#4a4f57']),
+  OWN('origami', 'Origami', 'Origami', 'Оригами', ['#fffaf0', '#3c4f7c']),
+  OWN('origami-ice', 'Origami Buz', 'Origami Ice', 'Оригами: лёд', ['#d9eefa', '#2a7f86']),
+  OWN('origami-fire', 'Origami Ateş', 'Origami Fire', 'Оригами: огонь', ['#f3cf7e', '#b8382a']),
+  OWN('medal', 'Madalyon', 'Medallion', 'Медальон', ['#d9a441', '#4a4e57']),
+  OWN('medal-copper', 'Bakır Madalyon', 'Copper Medallion', 'Медный медальон', ['#e6ebe0', '#b0602f']),
   P('gold', 'Altın', 'Gold', 'Золото'),
   P('wood', 'Ahşap', 'Wood', 'Дерево'),
   { id: 'shadow', name: { tr: 'Gölgeli', en: 'Shaded', ru: 'Объёмные' }, shadow: false },
+];
+
+/** Hazır kombinler: birlikte iyi duran tahta + taş + ses paketi. */
+export const COMBOS = [
+  { id: 'classic', name: { tr: 'Klasik', en: 'Classic', ru: 'Классика' }, board: 'wood', pieces: 'cburnett', sound: 'notes' },
+  { id: 'palace', name: { tr: 'Mermer Saray', en: 'Marble Palace', ru: 'Мраморный дворец' }, board: 'marble', pieces: 'sapphire', sound: 'marble' },
+  { id: 'iznik', name: { tr: 'Çini Ustası', en: 'Tile Master', ru: 'Мастер плитки' }, board: 'iznik', pieces: 'ruby', sound: 'marble' },
+  { id: 'anatolia', name: { tr: 'Anadolu', en: 'Anatolia', ru: 'Анатолия' }, board: 'kilim', pieces: 'emerald', sound: 'wood' },
+  { id: 'fireice', name: { tr: 'Ateş ve Buz', en: 'Fire and Ice', ru: 'Огонь и лёд' }, board: 'lava', pieces: 'origami-ice', sound: 'velvet' },
+  { id: 'polar', name: { tr: 'Kutup Seferi', en: 'Polar Expedition', ru: 'Полярная экспедиция' }, board: 'glacier', pieces: 'origami-fire', sound: 'marble' },
+  { id: 'deepsea', name: { tr: 'Batık Hazine', en: 'Sunken Treasure', ru: 'Затонувшее сокровище' }, board: 'ocean', pieces: 'mustard', sound: 'velvet' },
+  { id: 'stars', name: { tr: 'Yıldız Tozu', en: 'Stardust', ru: 'Звёздная пыль' }, board: 'nightsky', pieces: 'medal', sound: 'notes' },
+  { id: 'hive', name: { tr: 'Arı Kovanı', en: 'Beehive', ru: 'Улей' }, board: 'honeycomb', pieces: 'obsidian', sound: 'wood' },
+  { id: 'spring', name: { tr: 'Bahar', en: 'Spring', ru: 'Весна' }, board: 'sakura', pieces: 'mint', sound: 'velvet' },
+  { id: 'explorer', name: { tr: 'Kâşif', en: 'Explorer', ru: 'Исследователь' }, board: 'topo', pieces: 'origami', sound: 'wood' },
+  { id: 'workshop', name: { tr: 'Atölye', en: 'Workshop', ru: 'Мастерская' }, board: 'carbon', pieces: 'medal-copper', sound: 'marble' },
+  { id: 'aegean', name: { tr: 'Ege', en: 'Aegean', ru: 'Эгейское море' }, board: 'mosaic', pieces: 'coral', sound: 'wood' },
+  { id: 'arcade', name: { tr: 'Atari Salonu', en: 'Arcade', ru: 'Игровые автоматы' }, board: 'dusk', pieces: 'pixel', sound: 'retro' },
 ];
 
 let currentSet = 'cburnett';

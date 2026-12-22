@@ -53,6 +53,7 @@ export class PuzzleRunner {
     this.board.setOrientation(this.playerColor === 'w' ? 'white' : 'black');
     this.board.setPosition(this.chess.fen(), { animate: false });
     if (this.setup) {
+      this.board.set({ movable: null, waiting: this.playerColor });
       await sleep(550);
       if (my !== this.token) return;
       this.play(this.puzzle.moves[0]);
@@ -118,7 +119,8 @@ export class PuzzleRunner {
     }
     this.onCorrect?.(this.idx);
     playSound('correct');
-    this.board.set({ movable: null });
+    // Rakip cevap verirken oyuncu sıradaki taşını şimdiden tutabilir
+    this.board.set({ movable: null, waiting: this.playerColor });
     await sleep(450);
     if (my !== this.token) return;
     this.play(this.puzzle.moves[this.idx]);
@@ -131,6 +133,7 @@ export class PuzzleRunner {
     this.done = true;
     this.board.set({ movable: null });
     this.board.setSquareClass('right', this.lastMove ? [this.lastMove[1]] : []);
+    if (this.chess.isCheckmate()) this.board.showMate?.(this.chess.turn());
     playSound('correct');
     this.onSolved?.({ mistakes: this.mistakes, hints: this.hintsUsed });
   }

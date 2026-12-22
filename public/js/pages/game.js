@@ -157,11 +157,11 @@ export function render(main) {
     }
   }
 
-  function updateMovable() {
-    const latest = viewPly === fens.length - 1;
-    if (game.result || !latest) { board.set({ movable: null }); return; }
-    if (game.mode === 'local') board.set({ movable: chess.turn(), turn: chess.turn() });
-    else board.set({ movable: userColor, turn: chess.turn() });
+  /** Görüntülenen pozisyonda kim oynayabilir: yalnızca güncel pozisyonda ve oyun sürerken. */
+  function movableNow() {
+    const turn = chess.turn();
+    if (game.result || viewPly !== fens.length - 1) return { movable: null, turn };
+    return { movable: game.mode === 'local' ? turn : userColor, turn };
   }
 
   function threatSquares(fen) {
@@ -191,14 +191,13 @@ export function render(main) {
     ply = Math.max(0, Math.min(fens.length - 1, ply));
     viewPly = ply;
     const last = ply > 0 ? history[ply - 1] : null;
-    board.setPosition(fens[ply], { lastMove: last ? [last.from, last.to] : null, check: checkSquare(fens[ply]), animate });
+    board.setPosition(fens[ply], { lastMove: last ? [last.from, last.to] : null, check: checkSquare(fens[ply]), animate, ...movableNow() });
     board.setArrows([]);
     board.setSquareClass('hint', []);
     board.setSquareClass('threat', threatSquares(fens[ply]));
     board.setBadge(last ? last.to : null, last ? moveClasses[ply - 1] : null);
     moveList.setCurrent(ply);
     refreshCaptured();
-    updateMovable();
     updateEvalBar();
   }
 
@@ -274,13 +273,17 @@ export function render(main) {
     const spent = performance.now() - t0;
     if (spent < minDelay) await sleep(minDelay - spent);
     if (my !== botToken || destroyed || game.result) return;
-    // Ön hamleyi bot hamlesinden önce al (pozisyon güncellemesi seçimi sıfırlar)
-    const pre = board.takePremove();
     applyMove(uciToMove(uci));
-    if (pre && !game.result && chess.turn() === userColor) {
-      const legal = chess.moves({ square: pre.from, verbose: true }).filter((m) => m.to === pre.to);
-      if (legal.length) applyMove({ from: pre.from, to: pre.to, promotion: legal.some((x) => x.promotion) ? 'q' : undefined });
-    }
+    playPremove();
+  }
+
+  /** Sıradaki ön hamleyi oynar; artık yasal değilse zincirin tamamı iptal edilir. */
+  function playPremove() {
+    const pre = board.shiftPremove();
+    if (!pre) return;
+    const legal = game.result || chess.turn() !== userColor ? [] : chess.moves({ square: pre.from, verbose: true }).filter((m) => m.to === pre.to);
+    if (!legal.length) { board.cancelPremove(); return; }
+    applyMove({ from: pre.from, to: pre.to, promotion: legal.some((x) => x.promotion) ? 'q' : undefined });
   }
 
   // ---------- Canlı koç / değerlendirme ----------
@@ -332,8 +335,11 @@ export function render(main) {
     const now = performance.now();
     if (lastTick === null) lastTick = now;
     const turn = chess.turn();
+    const before = game.clocks[turn];
     game.clocks[turn] -= now - lastTick;
     lastTick = now;
+    // Son 10 saniyede her saniye tik sesi (yalnızca oyuncunun kendi saati)
+    if ((game.mode === 'local' || turn === userColor) && before <= 10000 && Math.ceil(before / 1000) !== Math.ceil(game.clocks[turn] / 1000)) playSound('tick');
     if (game.clocks[turn] <= 0) {
       game.clocks[turn] = 0;
       const other = turn === 'w' ? 'b' : 'w';
@@ -401,7 +407,10 @@ export function render(main) {
     checkAchievements();
     refreshNav();
     if (score === 1) playSound('win'); else playSound('end');
-    setTimeout(() => { if (!destroyed) showResult(result, ratingBefore, ratingAfter, score, unrated); }, 600);
+    const mate = result.reason === 'checkmate';
+    if (mate) board.showMate(chess.turn(), score === 1);
+    // Mat sahnesi görünsün diye sonuç penceresi biraz daha geç açılır
+    setTimeout(() => { if (!destroyed) showResult(result, ratingBefore, ratingAfter, score, unrated); }, mate && settings.effects !== 'off' ? 1300 : 600);
     return true;
   }
 
@@ -524,6 +533,7 @@ export function render(main) {
 
   function takeback() {
     if (game.result || !history.length) return;
+    board.cancelPremove();
     botToken++;
     analysisGen++;
     analysisChain = Promise.resolve();
@@ -587,7 +597,7 @@ export function render(main) {
   refreshMoveList();
   view(fens.length - 1, false);
   refreshClocks();
-  if (history.length === 0) playSound('start');
+  if (history.length === 0) { playSound('start'); board.playIntro(); }
   queueAnalysis(fens.length - 1);
   const unbind = bindNavKeys({
     onFirst: () => view(0), onPrev: () => view(viewPly - 1), onNext: () => view(viewPly + 1), onLast: () => view(fens.length - 1),

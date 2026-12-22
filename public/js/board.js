@@ -1,6 +1,7 @@
-// Etkileşimli satranç tahtası: sürükle-bırak, tıkla-oyna, ok çizme, terfi, ön hamle, rozetler.
+// Etkileşimli satranç tahtası: sürükle-bırak, tıkla-oyna, ok çizme, terfi, zincirleme ön hamle, rozetler, efektler.
 import { classIcon } from './icons.js';
 import { pieceUrl, PIECE_SETS, pieceSetId } from './themes.js';
+import { effectLevel, ripple, shatter, confetti, dealIn } from './effects.js';
 
 export { pieceUrl };
 const FILES = 'abcdefgh';
@@ -24,8 +25,8 @@ export function parsePlacement(fen) {
 const fileOf = (sq) => FILES.indexOf(sq[0]);
 const rankOf = (sq) => Number(sq[1]) - 1;
 
-/** Ön hamle için geometrik hedefler (engeller yok sayılır). */
-function premoveDests(code, sq) {
+/** Ön hamle için geometrik hedefler (engeller yok sayılır; rok için köşede kale aranır). */
+export function premoveDests(code, sq, position) {
   const f = fileOf(sq); const r = rankOf(sq);
   const out = [];
   const add = (nf, nr) => { if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push(FILES[nf] + (nr + 1)); };
@@ -44,9 +45,36 @@ function premoveDests(code, sq) {
   else if (type === 'Q') rays(diag.concat(ortho));
   else if (type === 'K') {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) add(f + a, r + b);
-    if ((white && sq === 'e1') || (!white && sq === 'e8')) { add(f + 2, r); add(f - 2, r); }
+    if (sq === (white ? 'e1' : 'e8')) {
+      if (position.get(`h${sq[1]}`) === `${code[0]}R`) add(f + 2, r);
+      if (position.get(`a${sq[1]}`) === `${code[0]}R`) add(f - 2, r);
+    }
   }
   return out;
+}
+
+/** Şahın iki kare gittiği (rok) hamlede kalenin [çıkış, varış] karesi; rok değilse null. */
+function castleRook(code, from, to) {
+  if (code?.[1] !== 'K' || Math.abs(fileOf(from) - fileOf(to)) !== 2) return null;
+  return fileOf(to) > fileOf(from) ? [`h${from[1]}`, `f${from[1]}`] : [`a${from[1]}`, `d${from[1]}`];
+}
+
+/**
+ * Sıradaki ön hamleleri pozisyona uygular (kural denetimi yok, yalnızca görüntü için).
+ * Kaynağında beklenen taş kalmamış ön hamlede durur; geçerli olanların sayısını da döndürür.
+ */
+export function applyPremoves(base, premoves) {
+  const position = new Map(base);
+  let valid = 0;
+  for (const { from, to, code } of premoves) {
+    if (position.get(from) !== code) break;
+    const rook = castleRook(code, from, to);
+    position.delete(from);
+    position.set(to, code[1] === 'P' && (to[1] === '8' || to[1] === '1') ? `${code[0]}Q` : code);
+    if (rook && position.get(rook[0]) === `${code[0]}R`) { position.delete(rook[0]); position.set(rook[1], `${code[0]}R`); }
+    valid++;
+  }
+  return { position, valid };
 }
 
 const ARROW_COLORS = { green: '#15781bcc', red: '#882020cc', blue: '#003088cc', orange: '#e68f00cc', teal: '#26c2a3dd', yellow: '#f7c631dd', engine: '#3b82d6e6' };
@@ -59,11 +87,14 @@ export class Board {
    *  getDests(square) => [{to, promotion}] (sıra gelen tarafın yasal hamleleri)
    *  onMove(from, to, promotion) => void
    *  movable: 'w'|'b'|'both'|null, turn: 'w'|'b', premove bool, autoQueen bool, showDests bool
+   *  waiting: 'w'|'b'|null  rakip cevap verirken bu rengin taşları tutulabilir (hedefler sıra gelince çıkar)
+   *  effects: 'full'|'soft'|'off', onFeel(kind) => void  ('pick'|'premove'|'illegal': ses ve titreşim)
    */
   constructor(container, opts = {}) {
-    this.opts = { orientation: 'white', coords: true, animMs: 160, movable: null, turn: 'w', premove: true, autoQueen: false, showDests: true, ...opts };
+    this.opts = { orientation: 'white', coords: true, animMs: 160, movable: null, turn: 'w', premove: true, waiting: null, autoQueen: false, showDests: true, effects: 'full', ...opts };
     this.container = container;
-    this.position = new Map();
+    this.base = new Map(); // gerçek pozisyon
+    this.position = new Map(); // ekranda görünen (ön hamleler uygulanmış)
     this.pieceEls = new Map();
     this.selected = null;
     this.dests = [];
@@ -74,7 +105,7 @@ export class Board {
     this.autoArrows = [];
     this.badges = new Map();
     this.squareClasses = new Map();
-    this.premove = null;
+    this.premoves = []; // [{from, to, code}] sırayla oynanacak
     this.drag = null;
     this.rightStart = null;
 
@@ -90,7 +121,9 @@ export class Board {
     this.arrowsEl.setAttribute('viewBox', '0 0 8 8');
     this.badgesEl = document.createElement('div');
     this.badgesEl.className = 'pieces';
-    this.el.append(this.squaresEl, this.piecesEl, this.badgesEl, this.arrowsEl);
+    this.fxEl = document.createElement('div');
+    this.fxEl.className = 'fx';
+    this.el.append(this.squaresEl, this.piecesEl, this.badgesEl, this.arrowsEl, this.fxEl);
     container.append(this.el);
 
     this.onPointerDown = this.onPointerDown.bind(this);
@@ -134,6 +167,7 @@ export class Board {
 
   buildSquares() {
     this.squaresEl.innerHTML = '';
+    this.dotsKey = '';
     this.squareEls = new Map();
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
@@ -156,6 +190,8 @@ export class Board {
 
   setOrientation(o) {
     if (o === this.opts.orientation) return;
+    this.cancelDrag();
+    this.closePromotion();
     this.opts.orientation = o;
     this.buildSquares();
     for (const [sq, el] of this.pieceEls) this.placeEl(el, sq, false);
@@ -166,10 +202,11 @@ export class Board {
   flip() { this.setOrientation(this.white ? 'black' : 'white'); }
 
   set(opts) {
-    Object.assign(this.opts, opts);
+    Object.assign(this.opts, 'movable' in opts ? { waiting: null } : null, opts);
     if ('coords' in opts) this.buildSquares();
     if ('animMs' in opts) this.el.style.setProperty('--anim', `${this.opts.animMs}ms`);
-    if ('movable' in opts || 'turn' in opts) this.clearSelection();
+    if (!this.opts.movable) this.closePromotion(); // süre bitti veya oyun kapandı
+    if ('movable' in opts || 'turn' in opts) this.refreshSelection();
   }
 
   placeEl(el, sq, animate) {
@@ -182,14 +219,44 @@ export class Board {
     const el = document.createElement('div');
     el.className = `piece${PIECE_SETS.find((p) => p.id === pieceSetId())?.shadow ? ' shadowed' : ''}`;
     el.dataset.code = code;
-    el.style.backgroundImage = `url(${pieceUrl(code)})`;
+    // Görsel iç katmanda: dış katman konumu (translate), iç katman büyüme/yatma gibi efektleri taşır
+    const face = document.createElement('i');
+    face.style.backgroundImage = `url(${pieceUrl(code)})`;
+    el.append(face);
     this.piecesEl.append(el);
     return el;
   }
 
-  /** Pozisyonu ayarlar. lastMove: [from, to], check: kare */
-  setPosition(fen, { lastMove = null, check = null, animate = true } = {}) {
-    const next = parsePlacement(fen);
+  /**
+   * Pozisyonu ayarlar. lastMove: [from, to], check: kare.
+   * movable/turn verilirse pozisyonla aynı anda değişir: tutulan taşın hedefleri doğru sıraya göre hesaplanır.
+   */
+  setPosition(fen, { lastMove = null, check = null, animate = true, movable, turn } = {}) {
+    if (movable !== undefined) Object.assign(this.opts, { movable, waiting: null });
+    if (turn !== undefined) this.opts.turn = turn;
+    const newCheck = check && check !== this.checkSq;
+    this.closePromotion();
+    this.base = parsePlacement(fen);
+    this.lastMove = lastMove;
+    this.checkSq = check;
+    this.renderPieces(animate, true);
+    if (newCheck && animate) this.flashCheck();
+  }
+
+  /** Ön hamleler yalnızca oynanabilir (güncel) pozisyonda gösterilir; geçmişe bakarken gizlenir. */
+  showsPremoves() {
+    return this.premoves.length > 0 && (this.opts.movable === 'w' || this.opts.movable === 'b');
+  }
+
+  /** Taş elemanlarını görünen pozisyona taşır; tutulan veya seçili taş yerindeyse bırakılmaz. */
+  renderPieces(animate, moved = false) {
+    let next = this.base;
+    if (this.showsPremoves()) {
+      const { position, valid } = applyPremoves(this.base, this.premoves);
+      this.premoves.length = valid;
+      next = position;
+    }
+    const selectedEl = this.selected ? this.pieceEls.get(this.selected) : null;
     const oldEls = new Map(this.pieceEls);
     const newEls = new Map();
     // Aynı kalanlar
@@ -217,21 +284,64 @@ export class Board {
       }
       newEls.set(sq, el);
     }
-    for (const el of oldEls.values()) el.remove();
+    for (const [sq, el] of oldEls) this.removePiece(el, sq, animate && moved);
     for (const [sq, el] of newEls) if (!el.style.transform) this.placeEl(el, sq, false);
+    for (const el of newEls.values()) el.classList.remove('toppled');
     this.pieceEls = newEls;
     this.position = next;
-    this.lastMove = lastMove;
-    this.checkSq = check;
-    // Tutulan taş yerinde duruyorsa sürükleme devam eder (rakip hamlesi sırasında)
     const d = this.drag;
-    const keepDrag = d && newEls.get(d.from) === d.el;
-    if (d && !keepDrag) { this.drag = null; this.endDragVisuals(d); }
-    this.clearSelection();
-    if (keepDrag) {
-      if (!this.select(d.from)) { this.cancelDrag(); } else { d.el.classList.remove('anim'); this.positionDragged(d); }
+    if (d) {
+      d.rect = null; // yan panel değişince tahta kaymış olabilir
+      if (newEls.get(d.from) !== d.el) { this.drag = null; this.endDragVisuals(d); }
     }
-    this.refreshSquareStates();
+    if (!this.drag && this.selected && newEls.get(this.selected) !== selectedEl) this.selected = null;
+    this.refreshSelection();
+  }
+
+  /** Tahtadan çıkan taş: son hamleyle alındıysa kırılma efektiyle, değilse doğrudan kaldırılır. */
+  removePiece(el, sq, animate) {
+    if (this.drag?.el === el) this.placeEl(el, sq, false); // elde tutulurken alındı: efekt karesinde oynasın
+    const level = animate && this.opts.animMs > 0 ? effectLevel(this.opts.effects) : 'off';
+    const [from, to] = this.lastMove || [];
+    // En passant: alınan piyon varış karesinde değil, çıkış sırasındadır
+    const captured = to && (sq === to || (sq === to[0] + from[1] && el.dataset.code[1] === 'P'));
+    if (level === 'off' || !captured || this.el.classList.contains('blind')) { el.remove(); return; }
+    el.classList.add('taken');
+    setTimeout(() => el.remove(), 200);
+    if (level !== 'full') return;
+    const a = this.displayPos(from); const b = this.displayPos(to);
+    const chips = PIECE_SETS.find((p) => p.id === pieceSetId())?.chips || ['#f3ead6', '#2f2a26'];
+    const white = el.dataset.code[0] === 'w';
+    setTimeout(() => shatter(this.fxEl, this.displayPos(sq), {
+      color: chips[white ? 0 : 1], edge: white ? '#ffffff' : '#a9a4a0', dir: [b[0] - a[0], b[1] - a[1]],
+    }), this.opts.animMs * 0.45);
+  }
+
+  /** Şah tehdidini vurgular (yeni şah veya şahtayken geçersiz deneme). */
+  flashCheck() {
+    const el = this.checkSq && this.squareEls.get(this.checkSq);
+    if (!el || effectLevel(this.opts.effects) === 'off') return;
+    el.classList.remove('flash');
+    void el.offsetWidth; // animasyonu baştan başlatır
+    el.classList.add('flash');
+  }
+
+  /** Mat: kaybeden şah devrilir. won: oyuncu kazandıysa konfeti. */
+  showMate(loserColor, won = false) {
+    const level = effectLevel(this.opts.effects);
+    if (level === 'off') return;
+    for (const [sq, el] of this.pieceEls) {
+      if (el.dataset.code !== `${loserColor}K`) continue;
+      el.classList.add('toppled');
+      ripple(this.fxEl, this.displayPos(sq), { color: 'rgba(240, 87, 74, .9)', size: 2.6, ms: 800 });
+    }
+    if (won && level === 'full') confetti(this.fxEl);
+  }
+
+  /** Oyun başında taşları sıra sıra dizer. */
+  playIntro() {
+    if (effectLevel(this.opts.effects) === 'off' || this.opts.animMs === 0) return;
+    dealIn([...this.pieceEls].map(([sq, el]) => { const [col, row] = this.displayPos(sq); return { el: el.firstChild, col, row }; }));
   }
 
   refreshSquareStates() {
@@ -240,21 +350,39 @@ export class Board {
       el.classList.toggle('last', !!this.lastMove && (this.lastMove[0] === sq || this.lastMove[1] === sq));
       el.classList.toggle('sel', this.selected === sq);
       el.classList.toggle('check', this.checkSq === sq);
-      el.classList.toggle('premove', !!this.premove && (this.premove.from === sq || this.premove.to === sq));
       el.classList.toggle('mark-red', this.userMarks.has(sq));
       for (const cls of ['hint', 'threat', 'wrong', 'right', 'target']) {
         el.classList.toggle(cls, (this.squareClasses.get(cls) || new Set()).has(sq));
       }
-      el.querySelectorAll('.dot').forEach((d) => d.remove());
     }
-    if (this.selected && this.opts.showDests) {
-      for (const d of this.dests) {
-        const el = this.squareEls.get(d.to);
-        if (!el || el.querySelector('.dot')) continue;
-        const dot = document.createElement('div');
-        dot.className = `dot${this.position.has(d.to) ? ' cap' : ''}`;
-        el.append(dot);
-      }
+    this.renderPremoveMarks();
+    this.renderDots();
+  }
+
+  /** Ön hamle kareleri; zincirde birden çok hamle varsa varış karesine sıra numarası yazılır. */
+  renderPremoveMarks() {
+    const list = this.showsPremoves() ? this.premoves : [];
+    const marked = new Set(list.flatMap((p) => [p.from, p.to]));
+    for (const [sq, el] of this.squareEls) {
+      el.classList.toggle('premove', marked.has(sq));
+      const nos = list.length > 1 ? list.flatMap((p, i) => (p.to === sq ? [i + 1] : [])).join('·') : '';
+      if (nos) el.dataset.pm = nos; else delete el.dataset.pm;
+    }
+  }
+
+  /** Gidilebilir kare işaretleri. Seçim değişmedikçe yeniden çizilmez (animasyon baştan oynamasın). */
+  renderDots() {
+    const list = this.selected && this.opts.showDests ? [...new Set(this.dests.filter((d) => !d.castle).map((d) => d.to))] : [];
+    const key = `${this.selected}|${list.map((to) => to + (this.position.has(to) ? 'x' : '')).join()}`;
+    if (key === this.dotsKey) return;
+    this.dotsKey = key;
+    this.squaresEl.querySelectorAll('.dot').forEach((d) => d.remove());
+    for (const to of list) {
+      const dot = document.createElement('div');
+      dot.className = `dot${this.position.has(to) ? ' cap' : ''}`;
+      const dist = Math.max(Math.abs(fileOf(to) - fileOf(this.selected)), Math.abs(rankOf(to) - rankOf(this.selected)));
+      dot.style.setProperty('--d', `${(dist - 1) * 16}ms`);
+      this.squareEls.get(to)?.append(dot);
     }
   }
 
@@ -267,7 +395,7 @@ export class Board {
   refreshPieces() {
     const shadow = PIECE_SETS.find((p) => p.id === pieceSetId())?.shadow;
     for (const el of this.pieceEls.values()) {
-      el.style.backgroundImage = `url(${pieceUrl(el.dataset.code)})`;
+      el.firstChild.style.backgroundImage = `url(${pieceUrl(el.dataset.code)})`;
       el.classList.toggle('shadowed', !!shadow);
     }
   }
@@ -280,21 +408,53 @@ export class Board {
     return m === 'both' || m === color;
   }
 
+  /** Taş tutulabilir mi? (sıra beklerken de tutulabilir, bkz. opts.waiting) */
+  canGrabColor(color) {
+    return this.canMoveColor(color) || this.opts.waiting === color;
+  }
+
   isPremoveMode(color) {
     return this.opts.premove && this.opts.movable !== 'both' && color !== this.opts.turn;
   }
 
+  /** Taşın gidebileceği kareler: sıra oyuncudaysa yasal hamleler, değilse ön hamle kareleri. */
+  destsFor(code, sq) {
+    if (!this.canMoveColor(code[0])) return [];
+    const dests = this.isPremoveMode(code[0])
+      ? premoveDests(code, sq, this.position).map((to) => ({ to, premove: true }))
+      : [...(this.opts.getDests?.(sq) || [])];
+    // Şahı kalenin üstüne sürüklemek de roktur
+    for (const d of [...dests]) {
+      const rook = castleRook(code, sq, d.to);
+      if (rook && this.position.get(rook[0]) === `${code[0]}R` && !dests.some((x) => x.to === rook[0])) dests.push({ ...d, to: rook[0], castle: d.to });
+    }
+    return dests;
+  }
+
   select(sq) {
     const code = this.position.get(sq);
-    if (!code || !this.canMoveColor(code[0])) { this.clearSelection(); return false; }
+    if (!code || !this.canGrabColor(code[0])) { this.clearSelection(); return false; }
     this.selected = sq;
-    if (this.isPremoveMode(code[0])) {
-      this.dests = premoveDests(code, sq).map((to) => ({ to, premove: true }));
-    } else {
-      this.dests = this.opts.getDests ? this.opts.getDests(sq) : [];
-    }
+    this.dests = this.destsFor(code, sq);
     this.refreshSquareStates();
     return true;
+  }
+
+  /**
+   * Pozisyon, sıra veya yetki değişince seçimi korur ve hedefleri yeniden hesaplar.
+   * Rakip, taş elimizdeyken oynadığında sürükleme bu sayede kesilmez.
+   */
+  refreshSelection() {
+    const d = this.drag;
+    const sq = d ? d.from : this.selected;
+    if (!sq) { this.clearSelection(); return; }
+    const ok = this.select(sq);
+    if (d) {
+      if (!ok) { this.cancelDrag(); return; }
+      d.el.classList.remove('anim');
+      this.setHover(d, null);
+      this.positionDragged(d);
+    } else if (ok && !this.dests.length && !this.opts.waiting) this.clearSelection();
   }
 
   clearSelection() {
@@ -303,40 +463,60 @@ export class Board {
     this.refreshSquareStates();
   }
 
-  cancelPremove() {
-    this.premove = null;
-    this.refreshSquareStates();
+  addPremove(from, to) {
+    this.premoves.push({ from, to, code: this.position.get(from) });
+    this.selected = null;
+    this.renderPieces(true);
+    this.opts.onFeel?.('premove');
   }
 
-  /** Sıra oyuncuya geçince bekleyen ön hamleyi döndürür ve temizler. */
-  takePremove() {
-    const p = this.premove;
-    this.premove = null;
-    this.refreshSquareStates();
-    return p;
+  /** Bekleyen tüm ön hamleleri siler, taşlar gerçek yerlerine döner. */
+  cancelPremove() {
+    if (!this.premoves.length && this.position === this.base) return;
+    this.premoves = [];
+    this.renderPieces(true);
+  }
+
+  /**
+   * Sıra oyuncuya geçince sıradaki ön hamleyi kuyruktan alır (yoksa null).
+   * Çağıran ya hamleyi oynayıp setPosition çağırmalı ya da cancelPremove ile zinciri bozmalı.
+   */
+  shiftPremove() {
+    return this.premoves.shift() || null;
   }
 
   tryMove(from, to) {
     const dest = this.dests.filter((d) => d.to === to);
     if (!dest.length) return false;
+    const target = dest[0].castle || to;
     if (dest[0].premove) {
-      this.premove = { from, to };
-      this.clearSelection();
+      this.addPremove(from, target);
       return true;
     }
     const promos = dest.filter((d) => d.promotion);
     if (promos.length) {
-      if (this.opts.autoQueen) this.finishMove(from, to, 'q');
-      else this.showPromotion(from, to);
+      if (this.opts.autoQueen) this.finishMove(from, target, 'q');
+      else this.showPromotion(from, target);
       return true;
     }
-    this.finishMove(from, to, undefined);
+    this.finishMove(from, target, undefined);
     return true;
   }
 
   finishMove(from, to, promotion) {
     this.clearSelection();
     this.opts.onMove?.(from, to, promotion);
+  }
+
+  /** Açık terfi menüsünü kapatır; piyon kaynak karesine döner. */
+  closePromotion() {
+    const p = this.promo;
+    if (!p) return;
+    this.promo = null;
+    p.box.remove();
+    const el = this.pieceEls.get(p.from);
+    if (el) this.placeEl(el, p.from, false);
+    this.clearSelection();
   }
 
   showPromotion(from, to) {
@@ -352,7 +532,7 @@ export class Board {
       const b = document.createElement('button');
       b.style.backgroundImage = `url(${pieceUrl(color + p.toUpperCase())})`;
       b.setAttribute('aria-label', p);
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); box.remove(); this.finishMove(from, to, p); });
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.promo = null; box.remove(); this.finishMove(from, to, p); });
       return b;
     });
     const cancel = document.createElement('button');
@@ -360,26 +540,26 @@ export class Board {
     cancel.textContent = '×';
     cancel.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      box.remove();
-      const el = this.pieceEls.get(from);
-      if (el) this.placeEl(el, from, false);
-      this.clearSelection();
+      this.closePromotion();
     });
     if (top) box.append(...buttons, cancel); else box.append(cancel, ...buttons.reverse());
     this.el.append(box);
+    this.promo = { box, from };
   }
 
   onPointerDown(e) {
-    if (this.el.querySelector('.promo')) return;
+    if (e.isPrimary === false) return; // ikinci parmak
+    if (this.promo) { this.closePromotion(); return; }
     const sq = this.squareAt(e.clientX, e.clientY);
     if (!sq) return;
     if (e.button === 2) {
       this.rightStart = { sq, color: e.shiftKey ? 'red' : e.altKey ? 'blue' : e.ctrlKey ? 'orange' : 'green' };
-      if (this.premove) this.cancelPremove();
+      this.cancelPremove();
       return;
     }
     if (e.button !== 0) return;
     e.preventDefault();
+    this.cancelDrag(); // bırakma olayı kaçmış eski sürükleme
     // Sol tık: kullanıcı oklarını temizle
     if (this.userArrows.length || this.userMarks.size) {
       this.userArrows = [];
@@ -388,18 +568,21 @@ export class Board {
       this.refreshSquareStates();
     }
     this.opts.onSquareClick?.(sq);
-    if (this.selected && this.selected !== sq && this.dests.some((d) => d.to === sq)) {
+    if (this.selected && this.selected !== sq && this.dests.some((d) => d.to === sq && !d.castle)) {
       this.tryMove(this.selected, sq);
       return;
     }
     const code = this.position.get(sq);
-    if (code && this.canMoveColor(code[0])) {
+    if (code && this.canGrabColor(code[0])) {
       const wasSelected = this.selected === sq;
       this.select(sq);
       const el = this.pieceEls.get(sq);
       if (el) this.startDrag(e, sq, el, wasSelected);
+      if (!wasSelected) this.opts.onFeel?.('pick');
+      // Şahtayken oynatılamayan taşa basıldı: neden oynanmadığını göster
+      if (this.checkSq && !this.dests.length && this.canMoveColor(code[0])) this.flashCheck();
     } else {
-      if (this.premove) this.cancelPremove();
+      this.cancelPremove();
       this.clearSelection();
     }
   }
@@ -427,22 +610,28 @@ export class Board {
     const size = rect.width / 8;
     d.el.style.transform = `translate(${d.x - rect.left - size / 2}px, ${d.y - rect.top - size / 2}px)`;
     const over = this.squareAt(d.x, d.y, rect);
-    if (over !== d.hover) {
-      if (d.hover) this.squareEls.get(d.hover)?.classList.remove('hover');
-      d.hover = over;
-      if (over && over !== d.from && this.dests.some((x) => x.to === over)) this.squareEls.get(over)?.classList.add('hover');
-    }
+    this.setHover(d, over && over !== d.from && this.dests.some((x) => x.to === over) ? over : null);
+  }
+
+  /** Bırakılabilecek kareyi çerçeveler. */
+  setHover(d, sq) {
+    if (sq === d.hover) return;
+    if (d.hover) this.squareEls.get(d.hover)?.classList.remove('hover');
+    if (sq) this.squareEls.get(sq)?.classList.add('hover');
+    d.hover = sq;
   }
 
   onPointerMove(e) {
     const d = this.drag;
     if (!d || (d.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+    // Sürüklerken sağ tuşa basmak vazgeçmektir (yoksa taş imlece yapışık kalırdı)
+    if (e.pointerType === 'mouse' && (e.buttons & 2)) { this.cancelDrag(true); this.clearSelection(); return; }
     d.x = e.clientX;
     d.y = e.clientY;
     if (!d.moved && Math.hypot(d.x - d.startX, d.y - d.startY) >= 4) {
       d.moved = true;
       // Kaynak karede silik bir kopya bırak
-      d.ghost = d.el.cloneNode(false);
+      d.ghost = d.el.cloneNode(true);
       d.ghost.classList.remove('drag', 'anim');
       d.ghost.classList.add('origin');
       this.placeEl(d.ghost, d.from, false);
@@ -454,7 +643,7 @@ export class Board {
 
   endDragVisuals(d) {
     d.ghost?.remove();
-    if (d.hover) this.squareEls.get(d.hover)?.classList.remove('hover');
+    this.setHover(d, null);
     d.el.classList.remove('drag');
     this.el.classList.remove('dragging');
     try { if (this.el.hasPointerCapture?.(d.pointerId)) this.el.releasePointerCapture(d.pointerId); } catch { /* yok say */ }
@@ -503,15 +692,24 @@ export class Board {
     const legal = !!to && this.dests.some((x) => x.to === to);
     if (legal) {
       this.placeEl(d.el, to, false);
-      if (this.tryMove(d.from, to)) {
-        // Ön hamlede taş kaynakta kalır, hedef mavi işaretlenir
-        if (this.premove && this.premove.to === to && d.el.isConnected) this.placeEl(d.el, d.from, false);
-        return;
-      }
+      this.land(to);
+      if (this.tryMove(d.from, to)) return;
     }
     // Yasal değilse taş yumuşakça yerine döner
     this.placeEl(d.el, d.from, true);
+    // Sıra henüz gelmediyse seçim kalsın: sıra gelince hedefe tıklamak yeter
+    if (this.opts.waiting) return;
+    if (to && this.dests.every((x) => !x.premove)) {
+      this.opts.onFeel?.('illegal');
+      if (this.checkSq) this.flashCheck();
+    }
     this.clearSelection();
+  }
+
+  /** Bırakılan taşın kareye oturması: kısa bir halka (taşın kendisi CSS ile esneyerek küçülür). */
+  land(sq) {
+    if (effectLevel(this.opts.effects) === 'off') return;
+    ripple(this.fxEl, this.displayPos(sq), { color: 'rgba(255, 246, 224, .75)', size: 1.25, ms: 320 });
   }
 
   onPointerCancel(e) {
@@ -576,6 +774,9 @@ export class Board {
     this.badges.clear();
     if (sq && cls) this.badges.set(sq, cls);
     this.renderBadges();
+    if (sq && cls === 'brilliant' && effectLevel(this.opts.effects) === 'full') {
+      ripple(this.fxEl, this.displayPos(sq), { color: 'rgba(38, 194, 163, .95)', size: 2.2, ms: 700 });
+    }
   }
 
   renderBadges() {

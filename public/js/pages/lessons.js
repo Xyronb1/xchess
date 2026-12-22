@@ -291,7 +291,7 @@ function renderLesson(main, data, id) {
           return;
         }
         // Motor cevabı
-        board.set({ movable: null });
+        board.set({ movable: null, waiting: me });
         const res = await engine.analyse(chess.fen(), { depth: 14, movetime: 600, multipv: 1 });
         if (gen !== token || over || destroyed) return;
         if (!res.bestmove) return;
@@ -443,7 +443,7 @@ function renderLesson(main, data, id) {
       };
 
       board.set({
-        movable: null, premove: false,
+        movable: null, waiting: me, premove: false,
         getDests: (sq) => chess.moves({ square: sq, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion })),
         onMove: async (from, to, promotion) => {
           if (chess.turn() !== me || i >= step.moves.length) return;
@@ -459,7 +459,7 @@ function renderLesson(main, data, id) {
             board.setPosition(chess.fen(), { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null });
             soundForMove(m, chess.inCheck());
             updateProgress();
-            board.set({ movable: null });
+            board.set({ movable: null, waiting: me });
             playAuto();
             return;
           }

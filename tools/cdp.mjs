@@ -52,10 +52,11 @@ export class Cdp {
 
   /** Sayfada JS çalıştırır (await destekli) ve sonucu döndürür. */
   async eval(expression, timeoutMs = 120000) {
+    let timer = 0;
     const r = await Promise.race([
       this.send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true }),
-      sleep(timeoutMs).then(() => { throw new Error('eval zaman aşımı'); }),
-    ]);
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('eval zaman aşımı')), timeoutMs); }),
+    ]).finally(() => clearTimeout(timer)); // temizlenmezse betik iş bitince de bu süre kadar açık kalır
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   }

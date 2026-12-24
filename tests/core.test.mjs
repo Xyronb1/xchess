@@ -1,7 +1,7 @@
 // Çekirdek mantık testleri. Çalıştırma: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { Chess } from '../public/vendor/chess.js';
 import { classify, accuracyFromWin, estimateElo, renderComment, lichessAccuracy } from '../public/js/review.js';
 import { STRINGS } from '../public/js/i18n-strings.js';
@@ -245,5 +245,17 @@ test('hazır kombinler var olan tahta, taş ve ses paketine bağlı', async () =
     assert.ok(BOARD_THEMES.some((b) => b.id === c.board), `${c.id}: tahta ${c.board}`);
     assert.ok(PIECE_SETS.some((p) => p.id === c.pieces), `${c.id}: taş ${c.pieces}`);
     assert.ok(SOUND_PACKS.includes(c.sound), `${c.id}: ses ${c.sound}`);
+  }
+});
+
+test('her botun karikatürü var: çizim, liste resmi ve canlı katmanlar', async () => {
+  const { botPortrait, botLayer, hasLook } = await import('../tools/bot-art.mjs');
+  const { LAYERS } = await import('../public/js/avatar-layout.js');
+  const dir = new URL('../public/img/bots/', import.meta.url);
+  assert.ok(statSync(new URL('all.webp', dir)).size > 0);
+  for (const b of BOTS) {
+    assert.ok(hasLook(b.id), `${b.id}: görünüm tanımı yok`);
+    assert.ok(statSync(new URL(`${b.id}.webp`, dir)).size > 0, `${b.id}: gen-bots çalıştırılmalı`);
+    for (const svg of [botPortrait(b), ...LAYERS.map((l) => botLayer(b, l))]) assert.doesNotMatch(svg, /undefined|NaN/, b.id);
   }
 });

@@ -2,7 +2,7 @@
 import { Chess } from '../../vendor/chess.js';
 import { h, svgEl, storage, openModal, confirmModal, formatClock, sleep, toast, uciToMove } from '../util.js';
 import { botById } from '../data/bots.js';
-import { avatarEl, userAvatarEl } from '../avatar.js';
+import { avatarEl, liveAvatar, userAvatarEl } from '../avatar.js';
 import { createBoard, playerBar, EvalBar, MoveList, navControls, bindNavKeys } from '../components.js';
 import { chooseBotMove } from '../botplayer.js';
 import { getAnalysisEngine, createReviewPool, negate } from '../engine.js';
@@ -68,8 +68,9 @@ export function render(main) {
   const oppColor = userColor === 'w' ? 'b' : 'w';
   const p = getProfile();
   const userName = settings.username || t('common.you');
-  const topBar = game.mode === 'bot'
-    ? playerBar({ avatar: avatarEl(bot, 40), name: bot.name, rating: bot.elo, flagCc: bot.country, clock: !!game.tc, isWhiteClock: oppColor === 'w' })
+  const rival = game.mode === 'bot' ? liveAvatar(bot, 40) : null; // hamlelere yüz ifadesiyle karşılık veren rakip
+  const topBar = rival
+    ? playerBar({ avatar: rival.el, name: bot.name, rating: bot.elo, flagCc: bot.country, clock: !!game.tc, isWhiteClock: oppColor === 'w' })
     : playerBar({ avatar: userAvatarEl('S', 40), name: t('common.black'), clock: !!game.tc, isWhiteClock: false });
   const bottomBar = game.mode === 'bot'
     ? playerBar({ avatar: userAvatarEl(userName, 40), name: userName, rating: p.rating, clock: !!game.tc, isWhiteClock: userColor === 'w' })
@@ -232,6 +233,7 @@ export function render(main) {
     if (game.tc && history.length > 1) game.clocks[mover] += game.tc.inc;
     lastTick = performance.now();
     soundForMove(m, chess.inCheck());
+    rivalReact(m);
     refreshMoveList();
     view(fens.length - 1);
     if (!game.result) syncLocalOrientation();
@@ -242,6 +244,14 @@ export function render(main) {
       if (game.mode === 'bot' && chess.turn() !== userColor) maybeBotMove();
     }
     return m;
+  }
+
+  /** Rakibin tepkisi yalnızca tahtada zaten görünen olaylara bağlıdır; hamlenin iyi mi kötü mü olduğunu ele vermez. */
+  function rivalReact(m) {
+    if (!rival || chess.isGameOver()) return;
+    const mine = m.color === userColor;
+    if (m.captured === 'q') rival.react(mine ? 'sad' : 'happy', 1700);
+    else if (mine && (chess.inCheck() || m.promotion)) rival.react('wow', 1300);
   }
 
   function userMove(from, to, promotion) {
@@ -435,8 +445,14 @@ export function render(main) {
     else title = result.winner === 'w' ? t('result.whiteWon') : result.winner === 'b' ? t('result.blackWon') : t('result.draw');
     const diff = ra - rb;
     const you = h('div', { class: `p ${score === 1 ? 'win' : ''}` }, userAvatarEl(userName, 64), h('div', {}, userName), game.mode === 'bot' ? h('div', { class: 'muted' }, unrated ? `${ra} (${t('result.unrated')})` : `${ra} (${diff >= 0 ? '+' : ''}${diff})`) : null);
-    const them = game.mode === 'bot' ? h('div', { class: `p ${score === 0 ? 'win' : ''}` }, avatarEl(bot, 64), h('div', {}, bot.name), h('div', { class: 'muted' }, bot.elo)) : null;
+    const rivalBig = game.mode === 'bot' ? liveAvatar(bot, 64) : null;
+    const them = rivalBig ? h('div', { class: `p ${score === 0 ? 'win' : ''}` }, rivalBig.el, h('div', {}, bot.name), h('div', { class: 'muted' }, bot.elo)) : null;
     if (bot) coachBubble.textContent = score === 1 ? bot.lose : score === 0 ? bot.win : t('result.drawChat');
+    // Kazanırsa sevinir; kaybederse önce üzülür, sonra el sallayıp tebrik eder
+    rival?.react(score === 1 ? 'sad' : 'happy', score === 0.5 ? 1500 : 0);
+    if (score === 0) rivalBig?.react('happy', 0);
+    else if (score === 1) rivalBig?.react('sad', 1700).then(() => setTimeout(rivalBig.greet, 1700));
+    else rivalBig?.greet();
     const quick = buildQuickReview();
     openModal({
       title: h('div', {}, h('div', { class: 'result-title' }, title), h('div', { class: 'result-sub' }, reasonText(result.reason))),
@@ -597,7 +613,7 @@ export function render(main) {
   refreshMoveList();
   view(fens.length - 1, false);
   refreshClocks();
-  if (history.length === 0) { playSound('start'); board.playIntro(); }
+  if (history.length === 0) { playSound('start'); board.playIntro(); rival?.greet(); }
   queueAnalysis(fens.length - 1);
   const unbind = bindNavKeys({
     onFirst: () => view(0), onPrev: () => view(viewPly - 1), onNext: () => view(viewPly + 1), onLast: () => view(fens.length - 1),

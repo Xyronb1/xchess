@@ -168,7 +168,12 @@ p { line-height: 1.6; margin: 0 0 .8em; }
 .bot-cell .nm { font-size: 11px; font-weight: 700; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bot-cell .el { font-size: 11px; color: var(--muted); }
 .avatar { position: relative; display: inline-block; flex: 0 0 auto; line-height: 0; }
-.avatar svg.face { display: block; border-radius: 22%; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
+.avatar .face { display: block; border-radius: 22%; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
+.bot-face { background: var(--panel-3) url(../img/bots/all.webp) 0 0 / 700% auto no-repeat; }
+.live-face { position: relative; overflow: hidden; contain: strict; cursor: pointer; background: var(--panel-3); -webkit-tap-highlight-color: transparent; }
+.live-face i { position: absolute; inset: 0; background-size: 700% 100%; background-repeat: no-repeat; pointer-events: none; }
+.live-face .l-head { transform-origin: 50% 82%; }
+.live-face .l-arm { transform-origin: 18% 100%; visibility: hidden; }
 .avatar .flag { position: absolute; right: -4px; bottom: -3px; width: 20px; height: 15px; border-radius: 3px; box-shadow: 0 0 0 2px var(--panel); }
 .flag-inline { width: 20px; height: 15px; border-radius: 3px; vertical-align: -2px; }
 .opt-group { margin: 14px 0; }
@@ -307,7 +312,7 @@ p { line-height: 1.6; margin: 0 0 .8em; }
 .result-players { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 16px 0; }
 .result-players .vs { color: var(--muted); font-weight: 800; }
 .result-players .p { text-align: center; font-weight: 700; font-size: 13px; display: grid; gap: 4px; justify-items: center; }
-.result-players .p.win .avatar svg.face { box-shadow: 0 0 0 3px var(--gold); }
+.result-players .p.win .avatar .face { box-shadow: 0 0 0 3px var(--gold); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.95); opacity: 0; } }
 
@@ -651,7 +656,7 @@ html.app .main.board-page .review-page .side-foot { grid-column: 1 / -1; grid-ro
   html.app .main.board-page .review-page .board-stack { width: calc(100dvh - var(--nav-h) - 90px); }
   html.app .main.board-page .review-page .coach-box, html.app .main.board-page .review-page .side-head, html.app .main.board-page .review-page .side-body, html.app .main.board-page .review-page .side-foot { grid-column: 2; }
 }
-html.app .main.board-page .review-page .player-bar > :first-child, html.app .main.board-page .review-page .player-bar > :first-child > svg { width: 30px !important; height: 30px !important; flex: 0 0 30px; font-size: 15px; }
+html.app .main.board-page .review-page .player-bar > :first-child, html.app .main.board-page .review-page .player-bar > :first-child > .face { width: 30px !important; height: 30px !important; flex: 0 0 30px; font-size: 15px; }
 /* İncelemede altta yer bol: hamleler yatay şerit yerine ikonlu dikey liste */
 html.app .main.board-page .review-page .moves { display: grid; grid-template-columns: 34px 1fr 1fr; overflow: visible; padding: 2px 4px; gap: 0; font-size: 13.5px; }
 html.app .main.board-page .review-page .moves .no { padding: 5px 4px; text-align: right; }

@@ -106,7 +106,7 @@ const CLICK_SQ = `(sq) => {
   const flipped = document.querySelector('.board .coord.file')?.textContent === 'h';
   const f = sq.charCodeAt(0) - 97, rk = +sq[1]; const col = flipped ? 7 - f : f, row = flipped ? rk - 1 : 8 - rk;
   const x = r.x + (col + .5) * s, y = r.y + (row + .5) * s;
-  const pe = (type, t) => t.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true, cancelable: true }));
+  const pe = (type, t) => t.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, isPrimary: true, bubbles: true, cancelable: true }));
   pe('pointerdown', b); pe('pointerup', window);
 }`;
 

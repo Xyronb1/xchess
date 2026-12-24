@@ -1,7 +1,7 @@
 // Oyun kurulumu: bot seçimi, renk, süre ve yardım seçenekleri.
 import { h, storage, toast } from '../util.js';
 import { BOTS, STYLE_LABELS, botById, botBio } from '../data/bots.js';
-import { avatarEl } from '../avatar.js';
+import { avatarEl, liveAvatar } from '../avatar.js';
 import { Chess, validateFen } from '../../vendor/chess.js';
 import { getProfile } from '../store.js';
 import { ICONS } from '../icons.js';
@@ -51,6 +51,7 @@ export function render(main, { route, query }) {
   const page = h('div', { class: 'page' });
   main.append(page);
   const left = h('div');
+  const heroSlot = h('div');
   const right = h('div', { class: 'card' });
   page.append(h('h1', {}, local ? t('play.localTitle') : t('play.title')), h('div', { class: 'play-layout' }, left, right));
 
@@ -60,9 +61,31 @@ export function render(main, { route, query }) {
       left.append(h('div', { class: 'card' }, h('h3', {}, t('play.localHead')), h('p', { class: 'muted' }, t('play.localText'))));
       return;
     }
-    const bot = botById(state.botId);
     left.append(
-      h('div', { class: 'bot-hero' }, avatarEl(bot, 96),
+      heroSlot,
+      h('div', { class: 'bot-filters' }, FILTERS.map((f) => h('button', { class: `chip ${state.filter === f.id ? 'active' : ''}`, onclick: () => { state.filter = f.id; renderLeft(); } }, t(f.key)))),
+      h('div', { class: 'bot-grid' }, BOTS.filter(FILTERS.find((f) => f.id === state.filter).test).map((b) => h('button', {
+        class: `bot-cell ${b.id === state.botId ? 'active' : ''}`, title: `${b.name} (${b.elo})`,
+        onclick: (e) => pickBot(b, e.currentTarget),
+      }, avatarEl(b, 56), h('div', { class: 'nm' }, b.name.split(' ')[0]), h('div', { class: 'el' }, b.elo, beaten[b.id] ? ' ✓' : '')))),
+    );
+  }
+
+  /** Bot seçilince liste yeniden kurulmaz; yalnızca üstteki kart ve seçim çerçevesi değişir. */
+  function pickBot(b, cell) {
+    if (b.id === state.botId) { hero?.greet(); return; }
+    state.botId = b.id;
+    left.querySelector('.bot-cell.active')?.classList.remove('active');
+    cell.classList.add('active');
+    renderHero();
+  }
+
+  let hero = null;
+  function renderHero() {
+    const bot = botById(state.botId);
+    hero = liveAvatar(bot, 96);
+    heroSlot.replaceChildren(
+      h('div', { class: 'bot-hero' }, hero.el,
         h('div', { style: { flex: 1, minWidth: 0 } },
           h('div', { class: 'say' }, bot.hello),
           h('div', { style: { marginTop: '10px' } },
@@ -71,12 +94,8 @@ export function render(main, { route, query }) {
               h('span', { class: 'tag' }, countryName(bot.country)), h('span', { class: 'tag gold' }, L(STYLE_LABELS[bot.style])),
               beaten[bot.id] ? h('span', { class: 'tag gold' }, `✓ ${t('play.beaten')}`) : null),
             h('p', { class: 'muted small', style: { margin: '8px 0 0' } }, botBio(bot, getLang()))))),
-      h('div', { class: 'bot-filters' }, FILTERS.map((f) => h('button', { class: `chip ${state.filter === f.id ? 'active' : ''}`, onclick: () => { state.filter = f.id; renderLeft(); } }, t(f.key)))),
-      h('div', { class: 'bot-grid' }, BOTS.filter(FILTERS.find((f) => f.id === state.filter).test).map((b) => h('button', {
-        class: `bot-cell ${b.id === state.botId ? 'active' : ''}`, title: `${b.name} (${b.elo})`,
-        onclick: () => { state.botId = b.id; renderLeft(); },
-      }, avatarEl(b, 56), h('div', { class: 'nm' }, b.name.split(' ')[0]), h('div', { class: 'el' }, b.elo, beaten[b.id] ? ' ✓' : '')))),
     );
+    hero.greet();
   }
 
   function seg(items, value, onPick) {
@@ -130,5 +149,6 @@ export function render(main, { route, query }) {
   }
 
   renderLeft();
+  if (!local) renderHero();
   renderRight();
 }

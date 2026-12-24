@@ -1,6 +1,6 @@
 {
   "name": "xchess",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Unlimited offline chess training: 37 bots, Stockfish 19 game review, 300 puzzles, 251 lessons. Windows, Android and browser.",
   "main": "server.js",
   "scripts": {

@@ -68,6 +68,12 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
+  // Otomatik güncelleme ve Wi-Fi oyunu yalnızca exe ve APK'da var (public/js/updater.js, lan.js)
+  if (urlPath === '/__xchess_update' || urlPath === '/__xchess_lan') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{"supported":false}');
+    return;
+  }
   if (urlPath.endsWith('/')) urlPath += 'index.html';
   const filePath = path.normalize(path.join(root, urlPath));
   // Klasör dışına çıkma (path traversal) engeli

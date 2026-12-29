@@ -4,16 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e0e0f">
-  <title>Xchess</title>
+  <title>XR Chess</title>
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-box"><i class="splash-ring"></i><div class="splash-logo"></div></div>
+    <div class="splash-name"><b>XR</b> Chess</div>
+  </div>
   <div id="app">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#/">
         <img src="img/logo.svg" alt="" width="36" height="36">
-        <span><b>X</b>chess</span>
+        <span><b>XR</b> Chess</span>
       </a>
       <nav class="nav" id="nav"></nav>
       <div class="sidebar-foot" id="sidebar-foot"></div>
@@ -22,7 +26,24 @@
   </div>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite"></div>
-  <noscript>Xchess requires JavaScript.</noscript>
+  <noscript>XR Chess requires JavaScript.</noscript>
+  <script>
+    // Eski web motorunda (güncellenmemiş telefon) uygulama kodu hiç çalışmaz: boş ekran yerine ne yapılacağını söyle.
+    // Bu parça bilerek eski sözdizimiyle yazıldı.
+    (function () {
+      var ok = typeof structuredClone === 'function' && 'replaceChildren' in Element.prototype;
+      if (ok) return;
+      var texts = {
+        tr: ['XR Chess bu cihazda açılamadı', 'Play Store\'da "Android System WebView" ve "Chrome" uygulamalarını güncelle, sonra XR Chess\'i yeniden aç.'],
+        ru: ['XR Chess не запустился на этом устройстве', 'Обновите «Android System WebView» и «Chrome» в Play Маркете и снова откройте XR Chess.'],
+        en: ['XR Chess could not start on this device', 'Update "Android System WebView" and "Chrome" in the Play Store, then open XR Chess again.']
+      };
+      var text = texts[(navigator.language || 'en').slice(0, 2)] || texts.en;
+      document.body.innerHTML = '<div style="max-width:420px;margin:18vh auto;padding:0 24px;text-align:center"><img src="img/logo.svg" width="96" height="96" alt=""><h2></h2><p></p></div>';
+      document.querySelector('h2').textContent = text[0];
+      document.querySelector('p').textContent = text[1];
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

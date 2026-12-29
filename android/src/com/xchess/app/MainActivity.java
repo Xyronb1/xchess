@@ -26,6 +26,9 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -36,7 +39,8 @@ import java.util.Map;
 
 /**
  * Xchess Android kabuğu. Oyunun tüm dosyaları APK içindeki assets/public klasöründedir;
- * WebView bunları https://appassets.androidplatform.net/ adresinden sunar (internet gerekmez).
+ * WebView bunları https://appassets.androidplatform.net/ adresinden sunar ve ağa hiç çıkmaz;
+ * ağı yalnızca {@link Updater} (güncelleme) ve {@link Lan} (aynı Wi-Fi'da oyun) kullanır.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -61,9 +65,23 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        keepPersonalFiles();
+        if (savedInstanceState == null) Updater.get(this).check();
         setupEdgeToEdge(window, root);
         requestHighRefreshRate(window);
         setupWebView();
+        // Rakibin hamlesi gelince sayfa beklemeden okusun
+        Lan.get(this).listener(new Runnable() {
+            @Override
+            public void run() {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (web != null) web.evaluateJavascript("window.xchessLanChanged&&xchessLanChanged()", null);
+                    }
+                });
+            }
+        });
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(START_URL);
@@ -150,7 +168,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return serveAsset(request.getUrl());
+                WebResourceResponse own = serveAsset(request.getUrl());
+                return own != null ? own : notFound(); // başka adres: ağa çıkmadan reddet
             }
 
             @Override
@@ -210,6 +229,33 @@ public class MainActivity extends Activity {
             headers.put("X-Content-Type-Options", "nosniff");
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, in);
         } catch (IOException e) {
+            return personalFile(path);
+        }
+    }
+
+    // Kişiye özel dosyalar yalnızca kendi derlemesinde bulunur (tools/build-apk.mjs LOCAL_ONLY); güncelleme dağıtım
+    // sürümünü getirir. İlk açılışta uygulamanın klasörüne kopyalanır, sonraki sürümler oradan sunar.
+    private static final String PERSONAL = "/img/wood-custom.jpg";
+
+    private File personalCopy() { return new File(getFilesDir(), "wood-custom.jpg"); }
+
+    private void keepPersonalFiles() {
+        try (InputStream in = getAssets().open("public" + PERSONAL)) {
+            if (personalCopy().length() == in.available()) return;
+            try (OutputStream out = new FileOutputStream(personalCopy())) {
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+        } catch (IOException ignored) {
+            // dağıtım sürümünde bu dosya yok
+        }
+    }
+
+    private WebResourceResponse personalFile(String path) {
+        if (!PERSONAL.equals(path) || !personalCopy().exists()) return notFound();
+        try {
+            return new WebResourceResponse("image/jpeg", null, new FileInputStream(personalCopy()));
+        } catch (IOException e) {
             return notFound();
         }
     }
@@ -239,6 +285,37 @@ public class MainActivity extends Activity {
 
     /** JS tarafı: window.XchessAndroid.saveFile(ad, metin) -> kullanıcının seçtiği yere kaydeder. */
     private class Bridge {
+        /** Wi-Fi oyunu durumu (JSON); public/js/lan.js okur. since: sayfanın gördüğü son mesaj, -1 mesaj istemez. */
+        @JavascriptInterface
+        public String lanState(int since) {
+            return Lan.get(MainActivity.this).state(since);
+        }
+
+        /** host | scan | join | send | stop; json: isteğin gövdesi. */
+        @JavascriptInterface
+        public void lanAction(String what, String json) {
+            Lan.get(MainActivity.this).action(what, json);
+        }
+
+        /** Güncelleme durumu (JSON); public/js/updater.js okur. */
+        @JavascriptInterface
+        public String updateState() {
+            return Updater.get(MainActivity.this).state();
+        }
+
+        /** check: yeniden bak, install: indir ve kur, quit: uygulamayı kapat. */
+        @JavascriptInterface
+        public void updateAction(final String what) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if ("check".equals(what)) Updater.get(MainActivity.this).check();
+                    else if ("install".equals(what)) Updater.get(MainActivity.this).install(MainActivity.this);
+                    else if ("quit".equals(what)) finishAndRemoveTask();
+                }
+            });
+        }
+
         @JavascriptInterface
         public void saveFile(final String name, final String text) {
             runOnUiThread(new Runnable() {
@@ -317,10 +394,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        Updater.get(this).resumed();
     }
 
     @Override
     protected void onDestroy() {
+        if (isFinishing()) Lan.get(this).close();
         if (web != null) {
             if (web.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) web.getParent()).removeView(web);
             web.destroy();

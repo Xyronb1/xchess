@@ -93,6 +93,7 @@ export function closeAllModals() {
 }
 
 export function openModal({ title, body, actions = [], onClose, closable = true, wide = false }) {
+  actions = actions.filter(Boolean);
   const root = document.getElementById('modal-root');
   let closed = false;
   const close = () => {

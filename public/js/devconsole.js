@@ -116,7 +116,7 @@ function onKey(e) {
 export function openConsole() {
   if (panel) { panel.querySelector('input')?.focus(); return; }
   const input = h('input', { class: 'dev-in', type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'console' });
-  panel = h('div', { class: 'dev-console', role: 'dialog', 'aria-label': 'Xchess console' },
+  panel = h('div', { class: 'dev-console', role: 'dialog', 'aria-label': 'XR Chess console' },
     h('div', { class: 'dev-head' }, h('span', {}, 'xchess://console'), h('span', { class: 'dev-mode' }),
       h('button', { class: 'dev-x', 'aria-label': t('common.close'), onclick: closeConsole }, '×')),
     h('div', { class: 'dev-out' }),

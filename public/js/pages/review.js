@@ -42,8 +42,9 @@ export function render(main, { args }) {
   const evalBar = new EvalBar();
   const boardWrap = h('div');
   const userName = settings.username;
-  const whiteName = game.mode === 'bot' ? (game.userColor === 'w' ? userName : bot.name) : t('common.white');
-  const blackName = game.mode === 'bot' ? (game.userColor === 'b' ? userName : bot.name) : t('common.black');
+  const oppName = bot ? bot.name : game.oppName; // aynı cihazdaki oyunda yok
+  const whiteName = oppName ? (game.userColor === 'w' ? userName : oppName) : t('common.white');
+  const blackName = oppName ? (game.userColor === 'b' ? userName : oppName) : t('common.black');
   const mkAvatar = (color, size = 40) => (game.mode === 'bot' && game.userColor !== color ? avatarEl(bot, size) : userAvatarEl(color === 'w' ? whiteName : blackName, size));
   const topColor = game.userColor === 'b' ? 'w' : 'b';
   const topBar = playerBar({ avatar: mkAvatar(topColor), name: topColor === 'w' ? whiteName : blackName, rating: game.mode === 'bot' && topColor !== game.userColor ? bot.elo : null });
@@ -137,6 +138,7 @@ export function render(main, { args }) {
     const c = new Chess(fens[ply]);
     const check = c.inCheck() ? c.findPiece({ type: 'k', color: c.turn() })[0] : null;
     board.setPosition(fens[ply], { lastMove: m ? [m.from, m.to] : null, check });
+    if (forward && c.isCheckmate()) board.showMate(c.turn());
     if (sound && forward && m) soundForMove(m, c.inCheck());
     topBar.setCaptured(fens[ply], topColor);
     bottomBar.setCaptured(fens[ply], game.userColor);
@@ -252,7 +254,7 @@ export function render(main, { args }) {
   function showReady() {
     renderBody();
     view(0);
-    const mine = game.mode === 'bot' ? game.userColor : 'w';
+    const mine = game.mode === 'local' ? 'w' : game.userColor;
     const acc = review.accuracy[mine];
     setCoach(h('span', {}, acc >= 90 ? t('review.cGreat', { acc }) : acc >= 75 ? t('review.cGood', { acc }) : t('review.cWork', { acc: acc ?? '-' })));
   }

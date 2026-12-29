@@ -3,7 +3,7 @@
 //  - liveAvatar: ekranda tek tane; el sallar, göz kırpar, tepki verir. Hareket yalnızca transform ile
 //    ekran kartında yapılır ve iş bitince durur: sürekli dönen animasyon yok, boştayken yük sıfır.
 import { h, svgEl } from './util.js';
-import { BOTS } from './data/bots.js';
+import { BOTS, flagUrl } from './data/bots.js';
 import { ATLAS_COLS, LAYERS } from './avatar-layout.js';
 import { effectLevel } from './effects.js';
 import { getSettings } from './store.js';
@@ -14,7 +14,7 @@ const pct = (i, n) => `${n > 1 ? (i / (n - 1)) * 100 : 0}%`;
 const animated = () => effectLevel(getSettings().effects) !== 'off';
 
 function shell(bot, face, extra = '') {
-  return h('span', { class: `avatar ${extra}` }, face, bot.country ? h('img', { class: 'flag', src: `vendor/flags/${bot.country}.svg`, alt: '' }) : null);
+  return h('span', { class: `avatar ${extra}` }, face, bot.country ? h('img', { class: 'flag', src: flagUrl(bot.country), alt: '' }) : null);
 }
 
 export function avatarEl(bot, size = 48) {

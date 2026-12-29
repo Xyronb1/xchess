@@ -2,6 +2,7 @@
 import { Chess } from '../vendor/chess.js';
 import { uciToMove, sleep } from './util.js';
 import { soundForMove, playSound } from './sound.js';
+import { afterMove } from './components.js';
 
 export class PuzzleRunner {
   /**
@@ -69,8 +70,7 @@ export class PuzzleRunner {
   play(uci) {
     const m = this.chess.move(uciToMove(uci));
     this.lastMove = [m.from, m.to];
-    const check = this.chess.inCheck() ? this.chess.findPiece({ type: 'k', color: this.chess.turn() })[0] : null;
-    this.board.setPosition(this.chess.fen(), { lastMove: this.lastMove, check });
+    this.board.setPosition(this.chess.fen(), afterMove(this.chess, m));
     soundForMove(m, this.chess.inCheck());
     return m;
   }
@@ -133,7 +133,8 @@ export class PuzzleRunner {
     this.done = true;
     this.board.set({ movable: null });
     this.board.setSquareClass('right', this.lastMove ? [this.lastMove[1]] : []);
-    if (this.chess.isCheckmate()) this.board.showMate?.(this.chess.turn());
+    if (this.chess.isCheckmate()) this.board.showMate(this.chess.turn());
+    else this.board.celebrate(this.lastMove?.[1]);
     playSound('correct');
     this.onSolved?.({ mistakes: this.mistakes, hints: this.hintsUsed });
   }
@@ -164,8 +165,9 @@ export class PuzzleRunner {
     this.board.set({ movable: null });
     while (this.idx < this.puzzle.moves.length) {
       this.play(this.puzzle.moves[this.idx]);
+      if (this.chess.isCheckmate()) this.board.showMate(this.chess.turn());
       this.idx++;
-      await sleep(650);
+      await sleep(this.board.anime ? 850 : 650);
       if (my !== this.token) return;
     }
     this.done = true;

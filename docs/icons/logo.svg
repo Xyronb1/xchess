@@ -9,9 +9,33 @@
       <stop offset="0" stop-color="#2a2622"/>
       <stop offset="1" stop-color="#0d0c0b"/>
     </linearGradient>
+    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="72" y2="0">
+      <stop offset="0" stop-color="#ffe7ae"/>
+      <stop offset=".35" stop-color="#fffbe9"/>
+      <stop offset=".68" stop-color="#ffd981"/>
+      <stop offset="1" stop-color="#cf9237"/>
+    </linearGradient>
+    <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="24" y1="0" x2="76" y2="0">
+      <stop offset="0" stop-color="#f1c56e"/>
+      <stop offset=".35" stop-color="#fff0c4"/>
+      <stop offset=".68" stop-color="#ecb95c"/>
+      <stop offset="1" stop-color="#a9712a"/>
+    </linearGradient>
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#k)"/>
   <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.3" fill="none" stroke="url(#g)" stroke-width="1.5" opacity=".7"/>
-  <path d="M16 15h9l7 11 7-11h9L36.5 32 48 49h-9l-7-11-7 11h-9l11.5-17z" fill="url(#g)"/>
-  <circle cx="32" cy="32" r="3.2" fill="#0e0d0c"/>
+  <path id="x" transform="translate(32 32) scale(1.24) translate(-32 -32)" d="M16 15h9l7 11 7-11h9L36.5 32 48 49h-9l-7-11-7 11h-9l11.5-17z" fill="url(#g)"/>
+  <!-- Fil: Xchess'in kendi "Safir" takımından (tools/gen-pieces.mjs), altın tonuyla -->
+  <g id="bishop" transform="translate(14.00 13.70) scale(0.36)" stroke-linejoin="round">
+    <path d="M57 49C57.17 50.5 57.17 55 58 58C58.83 61 60 64 62 67C64 70 68.67 74.5 70 76L30 76C31.33 74.5 36 70 38 67C40 64 41.17 61 42 58C42.83 55 42.83 50.5 43 49ZM31.5 75H68.5A3.5 3.5 0 0 1 68.5 82H31.5A3.5 3.5 0 0 1 31.5 75ZM27 82H73A5 5 0 0 1 73 92H27A5 5 0 0 1 27 82ZM50 14C58 20 65 29 63 38C62 43 58 46 56 48H44C42 46 38 43 37 38C35 29 42 20 50 14ZM38 45H62A3 3 0 0 1 62 51H38A3 3 0 0 1 38 45ZM45.4 11A4.6 4.6 0 1 1 54.6 11A4.6 4.6 0 1 1 45.4 11Z" fill="#0e0d0c" stroke="#0e0d0c" stroke-width="9.5"/>
+    <g stroke="#3a220a" stroke-width="2.6">
+      <path d="M57 49C57.17 50.5 57.17 55 58 58C58.83 61 60 64 62 67C64 70 68.67 74.5 70 76L30 76C31.33 74.5 36 70 38 67C40 64 41.17 61 42 58C42.83 55 42.83 50.5 43 49Z" fill="url(#f)"/>
+      <path d="M31.5 75H68.5A3.5 3.5 0 0 1 68.5 82H31.5A3.5 3.5 0 0 1 31.5 75Z" fill="url(#t)"/>
+      <path d="M27 82H73A5 5 0 0 1 73 92H27A5 5 0 0 1 27 82Z" fill="url(#t)"/>
+      <path d="M50 14C58 20 65 29 63 38C62 43 58 46 56 48H44C42 46 38 43 37 38C35 29 42 20 50 14Z" fill="url(#f)"/>
+      <path d="M38 45H62A3 3 0 0 1 62 51H38A3 3 0 0 1 38 45Z" fill="url(#t)"/>
+      <path d="M45.4 11A4.6 4.6 0 1 1 54.6 11A4.6 4.6 0 1 1 45.4 11Z" fill="url(#t)"/>
+    </g>
+    <path d="M54 22L47 34" fill="none" stroke="#3a220a" stroke-width="3" stroke-linecap="round"/>
+  </g>
 </svg>

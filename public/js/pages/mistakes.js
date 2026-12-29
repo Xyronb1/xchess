@@ -7,6 +7,7 @@ import { getAnalysisEngine, scoreValue } from '../engine.js';
 import { ICONS, classIcon, clsName } from '../icons.js';
 import { Chess } from '../../vendor/chess.js';
 import { t, locale } from '../i18n.js';
+import { track } from '../missions.js';
 
 export function render(main) {
   const page = h('div', { class: 'page' });
@@ -97,6 +98,7 @@ export function render(main) {
           const ok = !wrong && !shown;
           if (ok) correctCount++;
           gradeMistake(m.fen, ok);
+          if (ok) track('mistake');
           status.className = `puzzle-status ${ok ? 'ok' : 'bad'}`;
           status.textContent = ok ? t('mis.foundIt', { m: m.bestSan }) : t('mis.answer', { m: m.bestSan, pv: m.pv });
           nextBtn.disabled = false;

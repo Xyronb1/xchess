@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Xchess: unlimited chess, your rules" width="100%">
+  <img src="docs/banner.png" alt="XR Chess: unlimited chess, your rules" width="100%">
 </p>
 
 <p align="center">
   <a href="#-download"><img alt="Download" src="https://img.shields.io/badge/download-Windows%20%7C%20Android-d8ab62?style=for-the-badge&labelColor=1a1712"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0 (code) / GPL-3.0 (app)" src="https://img.shields.io/badge/license-Apache--2.0%20%2F%20GPL--3.0-d8ab62?style=for-the-badge&labelColor=1a1712"></a>
+  <a href="https://github.com/Xyronb1/xchess/releases/latest"><img alt="Windows downloads of the latest version" src="https://img.shields.io/github/downloads/Xyronb1/xchess/latest/XR-Chess.exe?style=for-the-badge&label=windows%20downloads&color=d8ab62&labelColor=1a1712"></a>
+  <a href="https://github.com/Xyronb1/xchess/releases/latest"><img alt="Android downloads of the latest version" src="https://img.shields.io/github/downloads/Xyronb1/xchess/latest/XR-Chess.apk?style=for-the-badge&label=android%20downloads&color=d8ab62&labelColor=1a1712"></a>
   <img alt="Engine: Stockfish 19" src="https://img.shields.io/badge/engine-Stockfish%2019-d8ab62?style=for-the-badge&labelColor=1a1712">
   <img alt="Languages: EN TR RU" src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20RU-d8ab62?style=for-the-badge&labelColor=1a1712">
 </p>
@@ -16,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#-why-xchess-exists">Why</a> ·
+  <a href="#-why-xr-chess-exists">Why</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-game-review-how-the-coach-thinks">How the coach works</a> ·
   <a href="#-download">Download</a> ·
@@ -31,11 +33,11 @@
 
 ---
 
-## 🤔 Why Xchess exists
+## 🤔 Why XR Chess exists
 
 I love Chess.com. It has the biggest community in chess, live games against real people at any hour, and great content. But the moment you try to **improve** on a free account, you keep running into walls:
 
-| What you want to do | Chess.com free | Chess.com paid | **Xchess** |
+| What you want to do | Chess.com free | Chess.com paid | **XR Chess** |
 |---|---|---|---|
 | Full Game Review | **1 per day** ([source](https://support.chess.com/en/articles/8562418-what-does-each-level-of-premium-membership-get-me)) | Unlimited on Platinum and Diamond | ✅ Unlimited, after every game |
 | Puzzles | Small daily allowance | Unlimited from Gold | ✅ 300 levels, 53 themes (mate in 1/2/3, forks, pins...), Puzzle Rush, daily puzzle |
@@ -49,7 +51,7 @@ I love Chess.com. It has the biggest community in chess, live games against real
 
 Game Review is the feature that actually makes you better, and on a free account you get **one a day**. Lose three games in a row and you only get to learn from one of them. That felt backwards to me, so I built the tool I wanted: chess.com's best training ideas, with nothing held back, running entirely on your own computer or phone.
 
-> **Fair is fair:** Xchess is not a Chess.com replacement. If you want online games against humans, tournaments or a huge community, use Chess.com or [Lichess](https://lichess.org). Xchess is for training: playing bots, reviewing your games, puzzles and lessons, as much as you like.
+> **Fair is fair:** XR Chess is not a Chess.com replacement. If you want online games against humans, tournaments or a huge community, use Chess.com or [Lichess](https://lichess.org). XR Chess is for training: playing bots, reviewing your games, puzzles and lessons, as much as you like.
 
 ---
 
@@ -118,7 +120,7 @@ From a 250-rated beginner to a 3200-rated engine. Each bot has its own name, cou
 | 🇹🇷 | Kemal Arslan | 2700 | Türkiye | Positional |
 | 🇷🇸 | Aleksandar Jovanovic | 2850 | Serbia | Solid |
 | 🇦🇪 | Hamza Al-Farsi | 3000 | United Arab Emirates | Tactical |
-| 🇹🇷 | Xchess Engine | 3200 | Türkiye | Solid |
+| 🇹🇷 | XR Chess Engine | 3200 | Türkiye | Solid |
 </details>
 
 ### ♟️ Play like on chess.com
@@ -144,13 +146,34 @@ Stockfish 19 with its two best moves shown as a thick and a thin arrow, opening 
 
 <p align="center"><img src="docs/screenshots/analysis.png" alt="Analysis board with the engine's two best moves" width="900"></p>
 
+### ⚔️ Anime battle scenes
+Checks slam into the board with shockwaves and wind trails, queens and rooks are cut down with a sword slash, promotions burst into light, and checkmate cracks the whole board. The scenes play in games, puzzles, lessons and reviews, and *Watch the final blow* replays the mating move in slow motion. Everything is drawn on one canvas that only runs while a scene is playing, and the detail level drops by itself on slow devices.
+
+<p align="center">
+  <img src="docs/screenshots/checkmate.png" alt="Checkmate scene with the board cracking" width="49%">
+  <img src="docs/screenshots/versus.png" alt="Versus intro before a game" width="49%">
+</p>
+
+### 👑 Mate Arena
+- **Challenges:** climb the *Mate Ladder* (longer mates on every floor), race the *Mate Sprint*, keep a one-mistake *Mate Streak* alive, or solve *Memory Mate*, where the pieces vanish after six seconds.
+- **Finish against the engine:** mate a fleeing Stockfish with two rooks, a queen, a rook, a pawn, two bishops or bishop and knight, and earn stars for doing it quickly.
+- **Atlas of 20 mating patterns**, from Scholar's mate to Boden's, Greco's and the Opera mate: read it, play it, then practise it with real puzzles.
+
+<p align="center"><img src="docs/screenshots/mates.png" alt="Mate Arena with challenges and the pattern atlas" width="900"></p>
+
+### 📶 Play on the same Wi-Fi
+Two devices, one network, no server and no internet: one of you opens a table, the other picks it from the list. PC and phone can play each other. Clocks, draw offers, takeback requests and rematches all work, and if the connection drops the clock stops and the game picks up where it left off.
+
 ### And more
+- **Review queue:** puzzles you miss come back later until you solve them three times in a row, and the puzzle page suggests your weakest theme.
 - **Learn from mistakes:** every mistake from your reviewed games becomes a puzzle you can re-solve later.
 - **Vision training:** find the named square against the clock to learn the board.
-- **Stats & achievements:** Elo history, win rate, best accuracy, brilliant moves and 20 achievements.
-- **82 board themes and 52 piece sets**: Iznik tile, kilim, Roman mosaic, lava, glacier, ocean, starry night, honeycomb, carbon fiber and cherry blossom, oak, maple, mahogany, cherry wood, bamboo and driftwood, white, green, rose and black-gold marble, onyx, lapis lazuli, jade, granite, basalt, slate, travertine, brushed metal, copper, leather, felt, denim, an old-book diagram, a blueprint and 42 flat colour schemes, plus genuinely different piece designs (Obsidian & Gold, Ruby, Sapphire, Origami, Medallion, Merida, Leipzig, Alpha, California, Cardinal, Maestro, Firi, Şahî, Fantasy, Celtic, Pixel, xkcd, Letters and more). The textured boards are generated from scratch by `tools/gen-boards.mjs`, the Xchess piece sets by `tools/gen-pieces.mjs`.
+- **Stats & achievements:** Elo history, win rate, best accuracy, brilliant moves, 23 achievements and a tactics report with your strongest and weakest themes.
+- **82 board themes and 52 piece sets**: Iznik tile, kilim, Roman mosaic, lava, glacier, ocean, starry night, honeycomb, carbon fiber and cherry blossom, oak, maple, mahogany, cherry wood, bamboo and driftwood, white, green, rose and black-gold marble, onyx, lapis lazuli, jade, granite, basalt, slate, travertine, brushed metal, copper, leather, felt, denim, an old-book diagram, a blueprint and 42 flat colour schemes, plus genuinely different piece designs (Obsidian & Gold, Ruby, Sapphire, Origami, Medallion, Merida, Leipzig, Alpha, California, Cardinal, Maestro, Firi, Şahî, Fantasy, Celtic, Pixel, xkcd, Letters and more). The textured boards are generated from scratch by `tools/gen-boards.mjs`, the XR Chess piece sets by `tools/gen-pieces.mjs`.
 - **Ready-made looks:** 14 matching board, piece and sound combinations in one click, or let *Surprise me* pick one.
 - **Five piece sound packs and board effects:** notes, wood, marble, velvet or retro sounds, capture shards and a toppling king on checkmate. Effects can be reduced or turned off.
+- **Daily missions and levels:** three small goals a day, XP for playing, solving and learning, and ranks from Pawn to King.
+- **Automatic updates:** the .exe and .apk tell you when a new version is out and install it when you say so. Updates are signed; anything that fails verification is never installed. You can postpone the first three, the fourth one is required.
 - **Three languages:** English, Turkish and Russian, switchable at any time.
 - **Backups:** export and import all your progress as a single JSON file.
 
@@ -194,8 +217,8 @@ Get the latest version from the **[Releases page](https://github.com/Xyronb1/xch
 
 | Platform | File | Notes |
 |---|---|---|
-| **Windows 10/11** (x64) | `Xchess.exe` (~187 MB) | One file, nothing to install. Opens in its own app window if Chrome or Edge is installed, otherwise in your default browser. It closes itself when you close the window. |
-| **Android 7.0+** | `Xchess.apk` (~97 MB) | Allow "install unknown apps" when asked. No internet permission: the app is fully offline. |
+| **Windows 10/11** (x64) | `XR-Chess.exe` (~187 MB) | One file, nothing to install. Opens in its own app window if Chrome or Edge is installed, otherwise in your default browser. It closes itself when you close the window. |
+| **Android 7.0+** | `XR-Chess.apk` (~97 MB) | Allow "install unknown apps" when asked. The game itself is offline; the internet is only used to check for and download updates, and the local network for same-Wi-Fi games. |
 | **Any browser** | Run from source | See below. |
 
 > The files are not code-signed, so Windows SmartScreen or your antivirus may ask before the first launch. Everything is built from this repository with the scripts in [`tools/`](tools).
@@ -216,8 +239,9 @@ npm start        # http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm test` | Runs the core tests: review logic, accuracy, bots, puzzles, translations and more |
-| `npm run build-exe` | Builds `dist/Xchess.exe` (a Node single-executable app with every game file embedded) |
-| `npm run build-apk` | Builds and signs `dist/Xchess.apk` without Gradle (needs a JDK and the Android SDK) |
+| `npm run gen-bots` / `node tools/release.mjs` | Renders the bot portraits / prepares the signed update information for a release |
+| `npm run build-exe` | Builds `dist/XR-Chess.exe` (a Node single-executable app with every game file embedded) |
+| `npm run build-apk` | Builds and signs `dist/XR-Chess.apk` without Gradle (needs a JDK and the Android SDK) |
 | `npm run bot-arena` | Plays the bots against each other to check their strength |
 | `npm run import-puzzles` / `build-lessons` | Imports the lichess puzzles (needs `lichess_db_puzzle.csv.zst` next to the repo) and builds and verifies the lessons |
 | `node tools/capture-screenshots.mjs` | Recreates the screenshots in this README with headless Chrome |
@@ -244,20 +268,20 @@ server.js          Small static server for running in the browser
 
 ## 🔒 Privacy
 
-Xchess never sends anything anywhere. There are no analytics, no trackers and no accounts. Your games, ratings and settings live only in your browser's or app's local storage. The Android app doesn't even request internet permission.
+XR Chess never sends your data anywhere. There are no analytics, no trackers and no accounts. Playing on the same Wi-Fi connects the two devices directly: the app listens only while a table is open, accepts only local network addresses, and shares just your name and the moves. The only internet access is the updater: when the app opens it reads the latest release information from this GitHub repository, and downloads a new version only when you press *Install*. Your games, ratings and settings live only in your browser's or app's local storage. In the Android app the game page itself is blocked from the network; only the updater and same-Wi-Fi play use the network.
 
 ---
 
 ## 🙏 Credits & licenses
 
-Xchess's own code is available under the **[Apache License 2.0](LICENSE-APACHE)**. The app as a whole (web build, .exe and APK) bundles Stockfish, so it is distributed under the **[GNU GPL v3.0 or later](LICENSE)**, the same license as Stockfish. See [NOTICE](NOTICE) for exactly which files fall under which license.
+XR Chess's own code is available under the **[Apache License 2.0](LICENSE-APACHE)**. The app as a whole (web build, .exe and APK) bundles Stockfish, so it is distributed under the **[GNU GPL v3.0 or later](LICENSE)**, the same license as Stockfish. See [NOTICE](NOTICE) for exactly which files fall under which license.
 
 - [Stockfish 19](https://stockfishchess.org) by the Stockfish developers, via the [stockfish.js](https://github.com/nmrugg/stockfish.js) WebAssembly build: GPL-3.0
 - [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa: BSD-2-Clause
 - *cburnett* pieces by Colin M.L. Burnett: CC BY-SA 3.0. The *gold*, *wood* and *shadow* sets are recolored from them.
 - *staunty* pieces by sadsnake1, via [cm-chessboard](https://github.com/shaack/cm-chessboard): CC BY-NC-SA 4.0
 - 35 more piece sets from [lichess.org](https://github.com/lichess-org/lila), each under its own license (GPL, AGPL, MIT, Apache 2.0, CC0, CC BY, CC BY-SA, CC BY-NC-SA, freeware): see [assets/pieces/LICENSES.md](assets/pieces/LICENSES.md) for every set and author.
-- 12 piece sets (Obsidian, Ruby, Sapphire, Emerald, Coral, Mint, Mustard, Origami, Medallion and variants) are original to Xchess, generated by `tools/gen-pieces.mjs`.
+- 12 piece sets (Obsidian, Ruby, Sapphire, Emerald, Coral, Mint, Mustard, Origami, Medallion and variants) are original to XR Chess, generated by `tools/gen-pieces.mjs`.
 - The 37 bot portraits are original cartoons drawn in code (`tools/bot-art.mjs`) and rendered by `tools/gen-bots.mjs`. Same license as the project.
 - The textured board images are generated procedurally by `tools/gen-boards.mjs` and are distributed with the app under GPL-3.0-or-later.
 - Puzzles from the [lichess.org open database](https://database.lichess.org/#puzzles): CC0. Imported with `npm run import-puzzles`.
@@ -267,5 +291,5 @@ Xchess's own code is available under the **[Apache License 2.0](LICENSE-APACHE)*
 ---
 
 <sub>
-Xchess is an independent hobby project. It is <b>not affiliated with, endorsed by or connected to Chess.com</b>; "Chess.com" is a trademark of its owner and is mentioned here only for comparison. Chess.com plan features and prices were checked in November 2026 and may change: see Chess.com's own <a href="https://support.chess.com/en/articles/8562418-what-does-each-level-of-premium-membership-get-me">membership page</a> for current details.
+XR Chess is an independent hobby project. It is <b>not affiliated with, endorsed by or connected to Chess.com</b>; "Chess.com" is a trademark of its owner and is mentioned here only for comparison. Chess.com plan features and prices were checked in November 2026 and may change: see Chess.com's own <a href="https://support.chess.com/en/articles/8562418-what-does-each-level-of-premium-membership-get-me">membership page</a> for current details.
 </sub>

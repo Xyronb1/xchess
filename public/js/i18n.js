@@ -48,6 +48,7 @@ export function L(value) {
 /** Ülke adı: tarayıcının yerleşik çevirisi (Intl.DisplayNames). */
 export function countryName(cc) {
   if (!cc) return '';
+  if (cc === 'global') return t('common.global');
   try {
     return new Intl.DisplayNames([lang], { type: 'region' }).of(cc.toUpperCase()) || cc;
   } catch {

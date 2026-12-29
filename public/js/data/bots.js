@@ -158,8 +158,8 @@ export const BOTS = [
     hello: 'Marhaba! Bil tawfiq!', win: 'Alhamdulillah, a fine game.', lose: 'Mabrook! Incredible!',
     bio: 'Dubaili bir yapay zekâ araştırmacısı. Bilgisayar gibi hesaplar.',
     book: { white: ['d4 Nf6 c4 e6 Nf3 d5'], black: ['e4 e5 Nf3 Nc6 Bb5 Nf6'] } },
-  { id: 'xyrox', name: 'Xchess Engine', country: 'tr', countryName: 'Türkiye', elo: 3200, style: 'solid', color: '#81b64c',
-    hello: 'Xchess Engine online. Stockfish 19, full power. Ready?', win: 'Calculated. Victory.', lose: 'Impossible... What a game!',
+  { id: 'xyrox', name: 'XR Chess Engine', country: 'global', countryName: 'Global', elo: 3200, style: 'solid', color: '#81b64c',
+    hello: 'XR Chess Engine online. Stockfish 19, full power. Ready?', win: 'Calculated. Victory.', lose: 'Impossible... What a game!',
     bio: 'Son boss: Stockfish 19\'un sınırsız gücü. Yenebilirsen efsanesin.',
     book: { white: [], black: [] } },
 ];
@@ -202,7 +202,10 @@ export function botParams(bot) {
   };
 }
 
-export const BOT_FLAGS = [...new Set(BOTS.map((b) => b.country))];
+/** Bayrak yerine dünya simgesi kullanan, ülkesiz bot. */
+export const GLOBAL = 'global';
+export const BOT_FLAGS = [...new Set(BOTS.map((b) => b.country))].filter((c) => c !== GLOBAL);
+export const flagUrl = (cc) => (cc === GLOBAL ? 'img/global.svg' : `vendor/flags/${cc}.svg`);
 
 // Bot biyografileri (İngilizce ve Rusça; Türkçesi bot nesnesindeki bio alanında)
 const BIOS = {

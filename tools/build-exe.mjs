@@ -1,5 +1,5 @@
-// Xchess.exe derleyici: public/ klasörünün tamamını Node SEA (tek dosya uygulama) içine gömer.
-// Kullanım: node tools/build-exe.mjs [--out dist/Xchess.exe] [--skip-icon] [--public]
+// XR-Chess.exe derleyici: public/ klasörünün tamamını Node SEA (tek dosya uygulama) içine gömer.
+// Kullanım: node tools/build-exe.mjs [--out dist/XR-Chess.exe] [--skip-icon] [--public]
 // --public: dağıtım derlemesi; sadece yerelde duran dosyalar (LOCAL_ONLY, ör. özel tahta dokusu) dahil edilmez
 // Adımlar: varlık listesi -> SEA blob -> node.exe kopyası -> imza kaldır + ikon/sürüm
 //          -> postject ile blob enjekte -> konsol penceresini gizle (GUI alt sistemi)
@@ -31,7 +31,7 @@ function parseCli() {
   try {
     const { values } = parseArgs({
       options: {
-        out: { type: 'string', default: path.join('dist', 'Xchess.exe') },
+        out: { type: 'string', default: path.join('dist', 'XR-Chess.exe') },
         'skip-icon': { type: 'boolean', default: false },
         public: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h' },
@@ -100,10 +100,24 @@ function setGuiSubsystem(exe) {
   }
 }
 
+/** SEA tek dosya ister: yardımcı dosyalar, giriş dosyasındaki require çağrılarının yerine gömülür. */
+function bundleMain() {
+  const read = (f) => fs.readFileSync(path.join(ROOT, 'desktop', f), 'utf8');
+  let entry = read('xchess-app.cjs');
+  for (const file of ['updater.cjs', 'lan.cjs']) {
+    const call = `require('./${file}')`;
+    if (entry.split(call).length !== 2) fail(`desktop/xchess-app.cjs içinde ${call} bir kez geçmeli`);
+    entry = entry.replace(call, () => `(() => { const module = { exports: {} };\n${read(file)}\nreturn module.exports; })()`);
+  }
+  const out = path.join(BUILD, 'main.cjs');
+  fs.writeFileSync(out, entry);
+  return out;
+}
+
 function main() {
   const args = parseCli();
   if (args.help) {
-    console.log('Kullanım: node tools/build-exe.mjs [--out dist/Xchess.exe] [--skip-icon] [--public]');
+    console.log('Kullanım: node tools/build-exe.mjs [--out dist/XR-Chess.exe] [--skip-icon] [--public]');
     return;
   }
   if (process.platform !== 'win32') fail('Bu derleyici Windows içindir.');
@@ -121,7 +135,8 @@ function main() {
   // 1) Varlıklar
   const files = listFiles(publicDir).filter((f) => !(args.public && LOCAL_ONLY.has(f)));
   const manifestPath = path.join(BUILD, 'manifest.json');
-  fs.writeFileSync(manifestPath, JSON.stringify({ files, builtAt: new Date().toISOString() }));
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  fs.writeFileSync(manifestPath, JSON.stringify({ version, files, builtAt: new Date().toISOString() }));
   const assets = { 'manifest.json': manifestPath };
   for (const f of files) assets[f] = path.join(publicDir, ...f.split('/'));
   const totalMb = files.reduce((s, f) => s + fs.statSync(assets[f]).size, 0) / 1048576;
@@ -131,7 +146,7 @@ function main() {
   const blob = path.join(BUILD, 'sea-prep.blob');
   const seaConfig = path.join(BUILD, 'sea-config.json');
   fs.writeFileSync(seaConfig, JSON.stringify({
-    main: path.join(ROOT, 'desktop', 'xchess-app.cjs'),
+    main: bundleMain(),
     output: blob,
     disableExperimentalSEAWarning: true,
     useSnapshot: false,
@@ -145,7 +160,6 @@ function main() {
   console.log('3/5 node.exe kopyalanıyor, ikon ve sürüm yazılıyor');
   if (fs.existsSync(outExe)) fs.rmSync(outExe);
   fs.copyFileSync(process.execPath, outExe);
-  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
   if (!args['skip-icon']) {
     const ico = path.join(BUILD, 'xchess.ico');
     if (buildIcon(ico)) {

@@ -3,9 +3,10 @@ import { h, formatClock, shuffle } from '../util.js';
 import { createBoard } from '../components.js';
 import { PuzzleRunner } from '../puzzle-runner.js';
 import { loadPuzzles, loadExtraPuzzles } from '../data/puzzle-data.js';
-import { getProfile, updateProfile, checkAchievements, markActivity } from '../store.js';
+import { getProfile, updateProfile, checkAchievements, markActivity, addRetry, noteThemes } from '../store.js';
 import { ICONS } from '../icons.js';
 import { playSound } from '../sound.js';
+import { track } from '../missions.js';
 import { t } from '../i18n.js';
 
 const MODES = [
@@ -72,6 +73,7 @@ export async function render(main) {
     page.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col' }, h('div', { class: 'board-stack' }, boardWrap)), side));
     const board = createBoard(boardWrap, { movable: null, animMs: 110 });
     let runner = null;
+    let combo = 0;
 
     const drawStrikes = () => { strikesEl.textContent = '✖'.repeat(strikes) + '○'.repeat(3 - strikes); strikesEl.style.color = strikes ? '#fa412d' : '#888'; };
     drawStrikes();
@@ -97,6 +99,9 @@ export async function render(main) {
         onWrong: () => {
           if (failed || over) return;
           failed = true;
+          combo = 0;
+          addRetry(puzzle);
+          noteThemes(puzzle.themes, false);
           strikes++;
           drawStrikes();
           log.append(h('span', { class: 'res l' }, '✖'));
@@ -109,6 +114,9 @@ export async function render(main) {
         onSolved: () => {
           if (over || failed) return;
           score++;
+          combo++;
+          noteThemes(puzzle.themes, true);
+          if (combo >= 3) board.callout(t('rush.combo', { n: combo }));
           scoreEl.textContent = String(score);
           log.append(h('span', { class: 'res w' }, '✓'));
           statusEl.className = 'puzzle-status ok';
@@ -134,6 +142,7 @@ export async function render(main) {
       updateProfile((p) => { if (score > (p.rush[mode.id] || 0)) p.rush[mode.id] = score; });
       markActivity();
       checkAchievements();
+      track('rush', score);
       side.querySelector('div[style]').prepend(h('div', { class: 'card flat', style: { textAlign: 'center' } },
         h('h2', { style: { margin: '0 0 4px' } }, reason), h('div', {}, `${t('rush.score')}: ${score}`), record ? h('div', { style: { color: 'var(--gold-2)', fontWeight: 800 } }, `🎉 ${t('rush.newRecord')}`) : h('div', { class: 'muted' }, `${t('rush.record')}: ${best}`),
         h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '10px', gap: '8px' } },

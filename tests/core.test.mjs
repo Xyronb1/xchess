@@ -131,7 +131,7 @@ test('saat biçimi', () => {
 
 test('PuzzleRunner: doğru hamle çözer, yanlış hamle hata sayar', async () => {
   const calls = { solved: 0, wrong: 0 };
-  const fakeBoard = { opts: {}, set(o) { Object.assign(this.opts, o); }, setArrows() {}, setSquareClass() {}, setBadge() {}, setOrientation() {}, setPosition() {} };
+  const fakeBoard = { opts: {}, set(o) { Object.assign(this.opts, o); }, setArrows() {}, setSquareClass() {}, setBadge() {}, setOrientation() {}, setPosition() {}, showMate() {}, celebrate() {} };
   const puzzle = { fen: '1q3k2/p2R1pp1/p3p2r/7p/N3n2P/1P6/P2P1PP1/2r1Q1K1 w - - 0 27', moves: ['a4b6', 'c1e1'] };
   const runner = new PuzzleRunner({ board: fakeBoard, puzzle, onSolved: () => calls.solved++, onWrong: () => calls.wrong++ });
   await runner.start();
@@ -258,4 +258,77 @@ test('her botun karikatürü var: çizim, liste resmi ve canlı katmanlar', asyn
     assert.ok(statSync(new URL(`${b.id}.webp`, dir)).size > 0, `${b.id}: gen-bots çalıştırılmalı`);
     for (const svg of [botPortrait(b), ...LAYERS.map((l) => botLayer(b, l))]) assert.doesNotMatch(svg, /undefined|NaN/, b.id);
   }
+});
+
+test('readHit: hamle türünü pozisyonlardan çıkarır, geri gitmeyi hamle saymaz', async () => {
+  const { readHit } = await import('../public/js/board.js');
+  const hit = (fen, mv) => {
+    const c = new Chess(fen); const before = parsePlacement(c.fen()); const m = c.move(mv);
+    const after = parsePlacement(c.fen());
+    return { fwd: readHit(before, after, [m.from, m.to]), back: readHit(after, before, [m.from, m.to]) };
+  };
+  const queen = hit('q3k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'Rxa8+');
+  assert.deepEqual([queen.fwd.captured, queen.fwd.capSq, queen.back], ['bQ', 'a8', null]);
+  const ep = hit('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'exd6').fwd;
+  assert.deepEqual([ep.captured, ep.capSq], ['bP', 'd5']);
+  assert.equal(hit('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'O-O-O').fwd.castle, 'd1');
+  assert.equal(hit('8/3P1k2/8/8/8/8/8/6K1 w - - 0 1', 'd8=Q').fwd.promo, true);
+});
+
+test('çatlaklar tahtadan taşmaz ve sayısı sınırlıdır', async () => {
+  const { crackLines } = await import('../public/js/battle.js');
+  for (let i = 0; i < 40; i++) {
+    const segs = crackLines(4, 4, { rays: 13, reach: 5.6, web: true });
+    assert.ok(segs.length > 20 && segs.length < 700, String(segs.length));
+    assert.ok(segs.every((s, k) => s.d >= 0 && s.d <= 1 && (!k || s.d >= segs[k - 1].d)));
+  }
+});
+
+test('ana sayfadaki ünlü oyunlar yasal ve matla biter', async () => {
+  const { SHOWCASE } = await import('../public/js/data/showcase.js');
+  for (const g of SHOWCASE) {
+    const c = new Chess();
+    for (const m of g.moves.split(' ')) c.move(m);
+    assert.ok(c.isCheckmate(), g.en);
+    assert.ok(g.skip < g.moves.split(' ').length - 6, g.en);
+  }
+});
+
+test('görevler: gün içinde sabit, üçü de farklı olaydan; seviye XP ile artar', async () => {
+  const { missionsFor, levelOf } = await import('../public/js/missions.js');
+  const seen = new Set();
+  for (let d = 1; d <= 28; d++) {
+    const day = `2027-01-${String(d).padStart(2, '0')}`;
+    const list = missionsFor(day);
+    assert.deepEqual(list.map((m) => m.id), missionsFor(day).map((m) => m.id));
+    assert.equal(new Set(list.map((m) => m.event)).size, 3);
+    list.forEach((m) => seen.add(m.id));
+  }
+  assert.ok(seen.size >= 7, `çeşit az: ${[...seen]}`);
+  assert.deepEqual([levelOf(0).level, levelOf(99).level, levelOf(100).level, levelOf(250).level], [1, 1, 2, 3]);
+  assert.equal(levelOf(undefined).level, 1);
+});
+
+test('mat atlası: her kalıp yasal ve gerçekten mat; üç dilde metin', async () => {
+  const { PATTERNS, BOSSES } = await import('../public/js/data/patterns.js');
+  const { THEMES } = await import('../public/js/data/puzzle-data.js');
+  assert.equal(new Set(PATTERNS.map((p) => p.id)).size, PATTERNS.length);
+  for (const p of PATTERNS) {
+    const c = new Chess(p.fen);
+    c.move({ from: p.move.slice(0, 2), to: p.move.slice(2, 4), promotion: p.move[4] });
+    assert.ok(c.isCheckmate(), p.id);
+    if (p.theme) assert.ok(THEMES[p.theme], p.id);
+    for (const l of ['tr', 'en', 'ru']) assert.ok(p.name[l] && p.text[l], `${p.id} ${l}`);
+  }
+  for (const b of BOSSES) {
+    const c = new Chess(b.fen);
+    assert.ok(c.turn() === 'w' && !c.isGameOver() && b.par < b.limit && b.limit <= 50, b.id);
+  }
+});
+
+test('motorun ülkesi global, bayrağı yerel dosya', async () => {
+  const { BOT_FLAGS, flagUrl } = await import('../public/js/data/bots.js');
+  assert.equal(BOTS.find((b) => b.id === 'xyrox').country, 'global');
+  assert.ok(!BOT_FLAGS.includes('global'));
+  assert.ok(existsSync(new URL(`../public/${flagUrl('global')}`, import.meta.url)));
 });

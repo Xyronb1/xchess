@@ -2,6 +2,7 @@
 import { storage, toast, todayKey, IS_APP } from './util.js';
 import { applyBoardTheme } from './themes.js';
 import { t, L } from './i18n.js';
+import { PATTERNS, BOSSES } from './data/patterns.js';
 
 const DEFAULT_SETTINGS = {
   username: 'XC',
@@ -11,7 +12,8 @@ const DEFAULT_SETTINGS = {
   soundPack: 'notes',
   pickSound: true,
   haptics: true,
-  effects: 'full',
+  effects: 'anime',
+  battleSound: true,
   animMs: 180,
   coords: true,
   showDests: true,
@@ -38,6 +40,10 @@ const DEFAULT_PROFILE = {
   daily: { date: null, solved: false },
   stats: { wins: 0, losses: 0, draws: 0, brilliants: 0, mistakesSolved: 0 },
   beatenBots: {},
+  mates: { best: {}, patterns: {}, boss: {} },
+  themeStats: {},
+  xp: 0,
+  quest: { day: null, counts: {} },
 };
 
 let settings = { ...DEFAULT_SETTINGS, ...storage.get('settings', {}) };
@@ -48,12 +54,17 @@ if (IS_APP && !storage.get('appLiteEngine', false)) {
   storage.set('settings', settings);
   storage.set('appLiteEngine', true);
 }
+// 1.1.0: anime sahneleri geldi. Efektleri açık olanlar bir kez yeni düzeye geçer (sade/kapalı seçenlere dokunulmaz)
+if (typeof localStorage !== 'undefined' && !storage.get('animeFx', false)) {
+  if (settings.effects === 'full') { settings.effects = 'anime'; storage.set('settings', settings); }
+  storage.set('animeFx', true);
+}
 // Eski varsayılan (160) ayar listesinde yoktu ve "Kapalı" görünüyordu
 if (settings.animMs === 160) settings.animMs = DEFAULT_SETTINGS.animMs;
-// Eski sürümün varsayılan adı kişiseldi; değiştirilmemişse yeni varsayılana çevir
-if (settings.username === 'Xyron') {
-  settings.username = DEFAULT_SETTINGS.username;
-  storage.set('settings', settings);
+// Eski sürümün varsayılan adı kişiseldi: bir kez yeni varsayılana çevrilir. Sonradan bu adı seçene dokunulmaz.
+if (typeof localStorage !== 'undefined' && !storage.get('nameMoved', false)) {
+  if (settings.username === 'Xyron') { settings.username = DEFAULT_SETTINGS.username; storage.set('settings', settings); }
+  storage.set('nameMoved', true);
 }
 let profile = mergeProfile(storage.get('profile', {}));
 
@@ -82,7 +93,7 @@ export function saveProfile() { storage.set('profile', profile); }
 export function updateProfile(fn) { fn(profile); saveProfile(); }
 
 export function resetAll() {
-  for (const k of ['settings', 'profile', 'games', 'mistakes']) storage.remove(k);
+  for (const k of ['settings', 'profile', 'games', 'mistakes', 'retry']) storage.remove(k);
   settings = { ...DEFAULT_SETTINGS };
   profile = mergeProfile({});
 }
@@ -170,6 +181,49 @@ export function gradeMistake(fen, correct) {
   checkAchievements();
 }
 
+// ---- Yanlış çözülen bulmacalar (aralıklı tekrar) ve tema karnesi ----
+const HOUR = 3600000;
+const RETRY_STEPS = [24 * HOUR, 72 * HOUR]; // iki başarılı tekrar arası; üçüncüde kuyruktan çıkar
+
+export function getRetries() { return storage.get('retry', []); }
+export const dueRetries = () => getRetries().filter((r) => r.due <= Date.now()).sort((a, b) => a.due - b.due);
+
+/** Yanlış yapılan bulmacayı kuyruğa alır (yarım saat sonra çıkar). */
+export function addRetry({ id, fen, moves, rating, themes }) {
+  if (!id) return;
+  const list = getRetries().filter((r) => r.id !== id);
+  list.unshift({ id, fen, moves, rating, themes, step: 0, due: Date.now() + HOUR / 2 });
+  storage.set('retry', list.slice(0, 120));
+}
+
+export function gradeRetry(id, ok) {
+  const list = getRetries();
+  const item = list.find((r) => r.id === id);
+  if (!item) return;
+  if (ok && item.step >= RETRY_STEPS.length) { storage.set('retry', list.filter((r) => r !== item)); return; }
+  item.due = Date.now() + (ok ? RETRY_STEPS[item.step] : 12 * HOUR);
+  item.step = ok ? item.step + 1 : 0;
+  storage.set('retry', list);
+}
+
+/** Çözülen/kaçırılan bulmacanın temalarını karneye işler. */
+export function noteThemes(themes, ok) {
+  if (!themes?.length) return;
+  updateProfile((p) => {
+    p.themeStats = p.themeStats || {};
+    for (const th of themes) {
+      const s = p.themeStats[th] || { s: 0, n: 0 };
+      p.themeStats[th] = { s: s.s + (ok ? 1 : 0), n: s.n + 1 };
+    }
+  });
+}
+
+/** Başarı oranına göre temalar (zayıftan güçlüye). allowed: sayılacak temalar, min: en az deneme. */
+export function themeRates(allowed, min = 4) {
+  return Object.entries(profile.themeStats || {}).filter(([th, s]) => s.n >= min && allowed.includes(th))
+    .map(([th, s]) => ({ theme: th, n: s.n, rate: s.s / s.n })).sort((a, b) => a.rate - b.rate || b.n - a.n);
+}
+
 // ---- Başarımlar ----
 export const ACHIEVEMENTS = [
   { id: 'first_win', icon: '🏆', name: { tr: 'İlk Zafer', en: 'First Victory', ru: 'Первая победа' }, desc: { tr: 'Bir botu yen', en: 'Beat a bot', ru: 'Победи бота' } },
@@ -177,7 +231,7 @@ export const ACHIEVEMENTS = [
   { id: 'beat_1500', icon: '🥈', name: { tr: 'Turnuva Oyuncusu', en: 'Tournament Player', ru: 'Турнирный игрок' }, desc: { tr: '1500+ Elo bir botu yen', en: 'Beat a 1500+ bot', ru: 'Победи бота 1500+' } },
   { id: 'beat_2000', icon: '🥇', name: { tr: 'Uzman', en: 'Expert', ru: 'Эксперт' }, desc: { tr: '2000+ Elo bir botu yen', en: 'Beat a 2000+ bot', ru: 'Победи бота 2000+' } },
   { id: 'beat_2500', icon: '👑', name: { tr: 'Büyükusta Avcısı', en: 'GM Hunter', ru: 'Охотник на гроссмейстеров' }, desc: { tr: '2500+ Elo bir botu yen', en: 'Beat a 2500+ bot', ru: 'Победи бота 2500+' } },
-  { id: 'beat_xyrox', icon: '🤖', name: { tr: 'Makineyi Yenen', en: 'Machine Slayer', ru: 'Победитель машины' }, desc: { tr: 'Xchess Engine\'i yen', en: 'Beat Xchess Engine', ru: 'Победи Xchess Engine' } },
+  { id: 'beat_xyrox', icon: '🤖', name: { tr: 'Makineyi Yenen', en: 'Machine Slayer', ru: 'Победитель машины' }, desc: { tr: 'XR Chess Engine\'i yen', en: 'Beat XR Chess Engine', ru: 'Победи XR Chess Engine' } },
   { id: 'world_tour', icon: '🌍', name: { tr: 'Dünya Turu', en: 'World Tour', ru: 'Кругосветка' }, desc: { tr: '10 farklı ülkeden bot yen', en: 'Beat bots from 10 countries', ru: 'Победи ботов из 10 стран' } },
   { id: 'brilliant', icon: '💎', name: { tr: 'Parlak Zihin', en: 'Brilliant Mind', ru: 'Блестящий ум' }, desc: { tr: 'Bir Brilliant hamle yap', en: 'Play a Brilliant move', ru: 'Сделай блестящий ход' } },
   { id: 'accuracy_90', icon: '🎯', name: { tr: 'Keskin Nişancı', en: 'Sharpshooter', ru: 'Снайпер' }, desc: { tr: 'Bir oyunda %90+ isabet', en: '90%+ accuracy in a game', ru: 'Точность 90%+ в партии' } },
@@ -192,6 +246,9 @@ export const ACHIEVEMENTS = [
   { id: 'streak_7', icon: '🔥', name: { tr: 'Ateşli Hafta', en: 'Hot Week', ru: 'Жаркая неделя' }, desc: { tr: '7 gün üst üste oyna', en: 'Play 7 days in a row', ru: 'Играй 7 дней подряд' } },
   { id: 'vision_20', icon: '👁️', name: { tr: 'Kartal Göz', en: 'Eagle Eye', ru: 'Орлиный глаз' }, desc: { tr: 'Görüş antrenmanında 20+ puan', en: '20+ in Vision training', ru: '20+ в тренировке зрения' } },
   { id: 'mistakes_10', icon: '♻️', name: { tr: 'Hatalardan Ders', en: 'Learning from Mistakes', ru: 'Уроки ошибок' }, desc: { tr: 'Kendi hatalarından 10 bulmaca çöz', en: 'Solve 10 of your own mistakes', ru: 'Реши 10 своих ошибок' } },
+  { id: 'mate_ladder', icon: '🪜', name: { tr: 'Merdiven Ustası', en: 'Ladder Master', ru: 'Мастер лестницы' }, desc: { tr: 'Mat merdiveninde 5. kata çık', en: 'Reach floor 5 of the mate ladder', ru: 'Дойди до 5 этажа матовой лестницы' } },
+  { id: 'mate_atlas', icon: '🗺️', name: { tr: 'Mat Kaşifi', en: 'Mate Explorer', ru: 'Исследователь матов' }, desc: { tr: 'Atlastaki bütün mat kalıplarını öğren', en: 'Learn every pattern in the mate atlas', ru: 'Выучи все узоры матового атласа' } },
+  { id: 'mate_boss', icon: '⚔️', name: { tr: 'Son Vuruş', en: 'Finisher', ru: 'Завершитель' }, desc: { tr: 'Motora karşı bütün matları tamamla', en: 'Finish every mate against the engine', ru: 'Поставь все маты против движка' } },
 ];
 export function checkAchievements() {
   const p = profile;
@@ -199,7 +256,7 @@ export function checkAchievements() {
   const lessons = Object.keys(p.lessons).length;
   const beaten = Object.values(p.beatenBots);
   const maxBeaten = beaten.reduce((m, b) => Math.max(m, b.elo), 0);
-  const countries = new Set(beaten.map((b) => b.country));
+  const countries = new Set(beaten.map((b) => b.country).filter((c) => c !== 'global'));
   const rushBest = Math.max(p.rush.m3, p.rush.m5, p.rush.survival);
   const cond = {
     first_win: beaten.length > 0,
@@ -222,6 +279,9 @@ export function checkAchievements() {
     streak_7: p.streak.count >= 7,
     vision_20: p.vision.best >= 20,
     mistakes_10: p.stats.mistakesSolved >= 10,
+    mate_ladder: (p.mates?.best?.ladder || 0) >= 5,
+    mate_atlas: Object.keys(p.mates?.patterns || {}).length >= PATTERNS.length,
+    mate_boss: Object.keys(p.mates?.boss || {}).length >= BOSSES.length,
   };
   let changed = false;
   for (const a of ACHIEVEMENTS) {

@@ -1,4 +1,4 @@
-// Oyun ekranı: bota veya arkadaşa karşı oyun, saat, canlı koç, ipucu, geri alma, tehdit radarı, kör mod.
+// Oyun ekranı: bota, aynı cihazdaki veya aynı Wi-Fi'daki arkadaşa karşı oyun, saat, canlı koç, ipucu, geri alma, tehdit radarı, kör mod.
 import { Chess } from '../../vendor/chess.js';
 import { h, svgEl, storage, openModal, confirmModal, formatClock, sleep, toast, uciToMove } from '../util.js';
 import { botById } from '../data/bots.js';
@@ -13,9 +13,15 @@ import { t, L } from '../i18n.js';
 import { getSettings, getProfile, updateProfile, eloUpdate, saveGame, checkAchievements, markActivity } from '../store.js';
 import { openingName } from '../data/openings.js';
 import { refreshNav } from '../app.js';
+import { versus } from '../scenes.js';
+import { track } from '../missions.js';
+import { attachGame, sendLan, isLinked, closeGame, leaveLan, offerRematch } from '../lan.js';
+import { compareLines, readLine, lineOf } from '../lan-sync.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const reasonText = (r) => t(`reason.${r}`);
+const ABANDON_MS = 30000; // rakip bu kadar süre dönmezse galibiyet istenebilir
+const CLAIM_MS = 4000; // rakibin süresi bitti ama haberi gelmediyse
 
 export function render(main) {
   const game = storage.get('current', null);
@@ -26,6 +32,8 @@ export function render(main) {
   }
   const settings = getSettings();
   const bot = game.mode === 'bot' ? botById(game.botId) : null;
+  const lan = game.mode === 'lan'; // aynı Wi-Fi'daki rakip
+  if (!lan) leaveLan();
   const userColor = game.userColor;
   const opts = game.options || {};
   const chess = new Chess(game.startFen);
@@ -67,19 +75,20 @@ export function render(main) {
   const boardWrap = h('div', { style: { position: 'relative' } });
   const oppColor = userColor === 'w' ? 'b' : 'w';
   const p = getProfile();
-  const userName = settings.username || t('common.you');
+  const userName = lan ? game.myName : settings.username || t('common.you');
   const rival = game.mode === 'bot' ? liveAvatar(bot, 40) : null; // hamlelere yüz ifadesiyle karşılık veren rakip
   const topBar = rival
     ? playerBar({ avatar: rival.el, name: bot.name, rating: bot.elo, flagCc: bot.country, clock: !!game.tc, isWhiteClock: oppColor === 'w' })
+    : lan ? playerBar({ avatar: userAvatarEl(game.oppName, 40), name: game.oppName, clock: !!game.tc, isWhiteClock: oppColor === 'w' })
     : playerBar({ avatar: userAvatarEl('S', 40), name: t('common.black'), clock: !!game.tc, isWhiteClock: false });
-  const bottomBar = game.mode === 'bot'
-    ? playerBar({ avatar: userAvatarEl(userName, 40), name: userName, rating: p.rating, clock: !!game.tc, isWhiteClock: userColor === 'w' })
+  const bottomBar = game.mode !== 'local'
+    ? playerBar({ avatar: userAvatarEl(userName, 40), name: userName, rating: lan ? null : p.rating, clock: !!game.tc, isWhiteClock: userColor === 'w' })
     : playerBar({ avatar: userAvatarEl('B', 40), name: t('common.white'), clock: !!game.tc, isWhiteClock: true });
   const boardStack = h('div', { class: 'board-stack' }, topBar.el, boardWrap, bottomBar.el);
   const boardCol = h('div', { class: 'board-col' }, evalBar ? evalBar.el : null, boardStack);
 
-  const coachBubble = h('div', { class: 'bubble' }, bot ? bot.hello : t('game.localHello'));
-  const coachBox = h('div', { class: 'coach-box' }, bot ? avatarEl(bot, 38) : h('span', { html: ICONS.learn, style: { width: '38px', height: '38px', color: '#d8ab62', display: 'inline-block' } }), coachBubble);
+  const coachBubble = h('div', { class: 'bubble' }, bot ? bot.hello : lan ? t('lan.hello', { name: game.oppName }) : t('game.localHello'));
+  const coachBox = h('div', { class: 'coach-box' }, bot ? avatarEl(bot, 38) : lan ? userAvatarEl(game.oppName, 38) : h('span', { html: ICONS.learn, style: { width: '38px', height: '38px', color: '#d8ab62', display: 'inline-block' } }), coachBubble);
   const openingEl = h('div', { class: 'opening-name' }, t('game.startPos'));
   const moveList = new MoveList((ply) => view(ply));
   moveList.setStart(game.startFen);
@@ -105,8 +114,9 @@ export function render(main) {
   });
   const modeTag = game.mode === 'bot'
     ? h('span', {}, t('game.vsBot', { name: bot.name }), game.tc ? h('span', { class: 'muted' }, ` · ${game.tc.label}`) : null)
-    : h('span', {}, t('game.vsFriend'), game.tc ? h('span', { class: 'muted' }, ` · ${game.tc.label}`) : null);
-  const tags = h('div', { class: 'row', style: { gap: '4px', marginLeft: 'auto' } },
+    : h('span', {}, lan ? t('game.vsBot', { name: game.oppName }) : t('game.vsFriend'), game.tc ? h('span', { class: 'muted' }, ` · ${game.tc.label}`) : null);
+  const linkTag = lan ? h('span', { class: 'tag' }, t('lan.connecting')) : null;
+  const tags = h('div', { class: 'row', style: { gap: '4px', marginLeft: 'auto' } }, linkTag,
     opts.blind ? h('span', { class: 'tag' }, t('game.tagBlind')) : null, opts.threats ? h('span', { class: 'tag' }, t('game.tagRadar')) : null, opts.coach ? h('span', { class: 'tag gold' }, t('game.tagCoach')) : null);
   const side = h('div', { class: 'side-panel' },
     h('div', { class: 'side-head game-head', html: ICONS.play }, modeTag, tags),
@@ -231,6 +241,7 @@ export function render(main) {
     fens.push(chess.fen());
     game.moves.push(m.lan);
     if (game.tc && history.length > 1) game.clocks[mover] += game.tc.inc;
+    clearAsk();
     lastTick = performance.now();
     soundForMove(m, chess.inCheck());
     rivalReact(m);
@@ -250,15 +261,22 @@ export function render(main) {
   function rivalReact(m) {
     if (!rival || chess.isGameOver()) return;
     const mine = m.color === userColor;
+    if (mine && m.captured === 'q') track('queen');
     if (m.captured === 'q') rival.react(mine ? 'sad' : 'happy', 1700);
     else if (mine && (chess.inCheck() || m.promotion)) rival.react('wow', 1300);
   }
 
   function userMove(from, to, promotion) {
     if (game.result || viewPly !== fens.length - 1) return;
-    if (game.mode === 'bot' && chess.turn() !== userColor) return;
-    const m = applyMove({ from, to, promotion });
+    if (game.mode !== 'local' && chess.turn() !== userColor) return;
+    playMine({ from, to, promotion });
+  }
+
+  /** Oyuncunun hamlesi; Wi-Fi oyununda rakibe de gider (bağlantı yoksa geri gelince eşitlenir). */
+  function playMine(mv) {
+    const m = applyMove(mv);
     if (!m) view(viewPly, false);
+    else if (lan) sendLan({ t: 'move', id: game.id, rev: game.rev, ply: history.length, uci: m.lan, left: game.clocks?.[userColor] });
   }
 
   async function maybeBotMove() {
@@ -293,7 +311,7 @@ export function render(main) {
     if (!pre) return;
     const legal = game.result || chess.turn() !== userColor ? [] : chess.moves({ square: pre.from, verbose: true }).filter((m) => m.to === pre.to);
     if (!legal.length) { board.cancelPremove(); return; }
-    applyMove({ from: pre.from, to: pre.to, promotion: legal.some((x) => x.promotion) ? 'q' : undefined });
+    playMine({ from: pre.from, to: pre.to, promotion: legal.some((x) => x.promotion) ? 'q' : undefined });
   }
 
   // ---------- Canlı koç / değerlendirme ----------
@@ -340,18 +358,22 @@ export function render(main) {
   }
 
   // ---------- Saat ----------
+  let flagged = null;
   const clockTimer = setInterval(() => {
     if (!game.tc || game.result || history.length === 0 || destroyed) return;
     const now = performance.now();
-    if (lastTick === null) lastTick = now;
+    // Wi-Fi oyununda bağlantı yokken saat durur
+    if (lastTick === null || (lan && !isLinked())) lastTick = now;
     const turn = chess.turn();
     const before = game.clocks[turn];
-    game.clocks[turn] -= now - lastTick;
+    game.clocks[turn] -= lan ? Math.min(12000, now - lastTick) : now - lastTick;
     lastTick = now;
     // Son 10 saniyede her saniye tik sesi (yalnızca oyuncunun kendi saati)
     if ((game.mode === 'local' || turn === userColor) && before <= 10000 && Math.ceil(before / 1000) !== Math.ceil(game.clocks[turn] / 1000)) playSound('tick');
     if (game.clocks[turn] <= 0) {
       game.clocks[turn] = 0;
+      // Rakibin süresini kendi cihazı bitirir; haberi gelmezse kısa süre sonra biz bitiririz
+      if (lan && turn !== userColor) { flagged ??= now; if (!isLinked()) flagged = now; if (now - flagged < CLAIM_MS) { refreshClocks(); return; } }
       const other = turn === 'w' ? 'b' : 'w';
       finish(hasMatingMaterial(other) ? { winner: other, reason: 'timeout' } : { winner: null, reason: 'timeoutDraw' });
     }
@@ -375,9 +397,17 @@ export function render(main) {
     return false;
   }
 
-  function finish(result) {
+  /** remote: sonuç karşıdan geldi, geri gönderilmez. */
+  function finish(result, remote = false) {
     if (game.result) return true;
     game.result = result;
+    clearAsk();
+    if (lan) {
+      const message = { t: 'sync', id: game.id, ...lineOf(game) };
+      closeGame(game, message);
+      if (!remote) sendLan(message);
+      refreshLink();
+    }
     botToken++;
     board.set({ movable: null });
     board.cancelPremove();
@@ -407,10 +437,12 @@ export function render(main) {
         });
       }
     }
+    if (lan) score = result.winner === null ? 0.5 : result.winner === userColor ? 1 : 0;
     const pgn = buildPgn(result);
     saveGame({
       id: game.id, date: Date.now(), mode: game.mode, botId: game.botId, userColor, startFen: game.startFen, moves: game.moves.slice(),
       result, ratingBefore, ratingAfter, unrated, pgn, tc: game.tc ? game.tc.label : null,
+      ...(lan ? { oppName: game.oppName } : {}),
     });
     storage.remove('current');
     markActivity();
@@ -418,19 +450,28 @@ export function render(main) {
     refreshNav();
     if (score === 1) playSound('win'); else playSound('end');
     const mate = result.reason === 'checkmate';
-    if (mate) board.showMate(chess.turn(), score === 1);
-    // Mat sahnesi görünsün diye sonuç penceresi biraz daha geç açılır
-    setTimeout(() => { if (!destroyed) showResult(result, ratingBefore, ratingAfter, score, unrated); }, mate && settings.effects !== 'off' ? 1300 : 600);
+    if (mate) board.showMate(chess.turn(), score === null ? null : score === 1);
+    const rewarded = game.mode !== 'local' && history.length >= 2;
+    // Mat sahnesi görünsün diye sonuç penceresi ve ödüller biraz daha geç gelir
+    setTimeout(() => {
+      if (!destroyed) showResult(result, ratingBefore, ratingAfter, score, unrated);
+      if (!rewarded) return;
+      track('game');
+      if (bot && score === 1) track('win');
+      if (bot && score === 1 && mate) track('mate');
+      refreshNav();
+    }, mate && board.anime ? 2300 : mate && settings.effects !== 'off' ? 1300 : 600);
     return true;
   }
 
   function buildPgn(result) {
     const c = new Chess(game.startFen);
     for (const m of history) c.move(m.san);
-    const white = game.mode === 'bot' ? (userColor === 'w' ? userName : bot.name) : t('common.white');
-    const black = game.mode === 'bot' ? (userColor === 'b' ? userName : bot.name) : t('common.black');
+    const opponent = bot ? bot.name : game.oppName;
+    const white = game.mode !== 'local' ? (userColor === 'w' ? userName : opponent) : t('common.white');
+    const black = game.mode !== 'local' ? (userColor === 'b' ? userName : opponent) : t('common.black');
     const res = result.winner === 'w' ? '1-0' : result.winner === 'b' ? '0-1' : '1/2-1/2';
-    c.setHeader('Event', 'Xchess');
+    c.setHeader('Event', 'XR Chess');
     c.setHeader('Date', new Date().toISOString().slice(0, 10).replace(/-/g, '.'));
     c.setHeader('White', white);
     c.setHeader('Black', black);
@@ -441,12 +482,13 @@ export function render(main) {
 
   function showResult(result, rb, ra, score, unrated) {
     let title;
-    if (game.mode === 'bot') title = score === 1 ? t('result.youWon') : score === 0 ? t('result.botWon', { name: bot.name.split(' ')[0] }) : t('result.draw');
+    if (game.mode !== 'local') title = score === 1 ? t('result.youWon') : score === 0 ? t('result.botWon', { name: bot ? bot.name.split(' ')[0] : game.oppName }) : t('result.draw');
     else title = result.winner === 'w' ? t('result.whiteWon') : result.winner === 'b' ? t('result.blackWon') : t('result.draw');
     const diff = ra - rb;
     const you = h('div', { class: `p ${score === 1 ? 'win' : ''}` }, userAvatarEl(userName, 64), h('div', {}, userName), game.mode === 'bot' ? h('div', { class: 'muted' }, unrated ? `${ra} (${t('result.unrated')})` : `${ra} (${diff >= 0 ? '+' : ''}${diff})`) : null);
     const rivalBig = game.mode === 'bot' ? liveAvatar(bot, 64) : null;
-    const them = rivalBig ? h('div', { class: `p ${score === 0 ? 'win' : ''}` }, rivalBig.el, h('div', {}, bot.name), h('div', { class: 'muted' }, bot.elo)) : null;
+    const them = rivalBig ? h('div', { class: `p ${score === 0 ? 'win' : ''}` }, rivalBig.el, h('div', {}, bot.name), h('div', { class: 'muted' }, bot.elo))
+      : lan ? h('div', { class: `p ${score === 0 ? 'win' : ''}` }, userAvatarEl(game.oppName, 64), h('div', {}, game.oppName)) : null;
     if (bot) coachBubble.textContent = score === 1 ? bot.lose : score === 0 ? bot.win : t('result.drawChat');
     // Kazanırsa sevinir; kaybederse önce üzülür, sonra el sallayıp tebrik eder
     rival?.react(score === 1 ? 'sad' : 'happy', score === 0.5 ? 1500 : 0);
@@ -456,15 +498,36 @@ export function render(main) {
     const quick = buildQuickReview();
     openModal({
       title: h('div', {}, h('div', { class: 'result-title' }, title), h('div', { class: 'result-sub' }, reasonText(result.reason))),
-      body: h('div', {}, game.mode === 'bot' ? h('div', { class: 'result-players' }, you, h('div', { class: 'vs' }, 'vs'), them) : null,
+      body: h('div', {}, them ? h('div', { class: 'result-players' }, you, h('div', { class: 'vs' }, 'vs'), them) : null,
         unrated ? h('p', { class: 'muted unrated-note' }, t(unrated === 'early' ? 'result.unratedEarly' : 'result.unratedAssist')) : null, quick.el),
       onClose: quick.cancel,
       actions: [
         { label: `⭐ ${t('result.review')}`, primary: true, big: true, onClick: () => { location.hash = `#/review/${game.id}`; } },
-        game.mode === 'bot' ? { label: t('result.rematch'), onClick: rematch } : { label: t('result.newGame'), onClick: rematch },
-        { label: t('result.newBot'), onClick: () => { location.hash = '#/play'; } },
+        result.reason === 'checkmate' && board.anime ? { label: t('result.replay'), onClick: () => replayMate(() => showResult(result, rb, ra, score, unrated)) } : null,
+        ...(lan ? [
+          { label: t('result.rematch'), onClick: offerRematch, keepOpen: true },
+          { label: t('lan.leave'), onClick: () => { leaveLan(); location.hash = '#/lan'; } },
+        ] : [
+          { label: t(game.mode === 'bot' ? 'result.rematch' : 'result.newGame'), onClick: rematch },
+          { label: t('result.newBot'), onClick: () => { location.hash = '#/play'; } },
+        ]),
       ],
     });
+  }
+
+  /** Mat hamlesini ağır çekimde yeniden oynatır, sonra sonuç penceresini geri açar. */
+  async function replayMate(reopen) {
+    const last = history[history.length - 1];
+    board.setPosition(fens[fens.length - 2], { animate: false });
+    await sleep(420);
+    if (destroyed) return;
+    board.setSlow(2.2);
+    board.setPosition(fens[fens.length - 1], { lastMove: [last.from, last.to], check: checkSquare(fens[fens.length - 1]) });
+    board.showMate(chess.turn(), game.mode === 'local' ? null : game.result.winner === userColor);
+    await sleep(4300);
+    if (destroyed) return;
+    board.setSlow(1);
+    reopen();
   }
 
   /** Oyun sonu ön değerlendirme: hızlı (Lite, derinlik 10) analizle isabet ve hamle sınıfları. */
@@ -484,7 +547,7 @@ export function render(main) {
         });
         if (!rv || signal.cancelled) return;
         const keyCls = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'];
-        const mine = game.mode === 'bot' ? userColor : 'w';
+        const mine = game.mode === 'local' ? 'w' : userColor;
         el.innerHTML = '';
         el.append(
           h('div', { class: 'row', style: { justifyContent: 'center', gap: '8px', marginBottom: '8px' } }, h('b', {}, t('quick.title')), h('span', { class: 'tag' }, t('quick.preliminary'))),
@@ -549,17 +612,23 @@ export function render(main) {
 
   function takeback() {
     if (game.result || !history.length) return;
+    if (lan) { requestUndo(); return; }
+    let n = 1;
+    // Bota karşı sıra kullanıcıdaysa son bot hamlesi + kullanıcı hamlesi geri alınır
+    if (game.mode === 'bot') n = Math.min(history.length, chess.turn() === userColor ? 2 : 1);
+    undoPlies(n);
+    coachBubble.textContent = t('game.undone');
+    markAssisted();
+    if (game.mode === 'bot' && chess.turn() !== userColor) maybeBotMove();
+  }
+
+  /** Son n yarım hamleyi siler ve ekranı tazeler. */
+  function undoPlies(n) {
     board.cancelPremove();
     botToken++;
     analysisGen++;
     analysisChain = Promise.resolve();
     analysisEngine?.stop();
-    let n = 1;
-    if (game.mode === 'bot') {
-      // Sıra kullanıcıdaysa son bot hamlesi + kullanıcı hamlesi geri alınır
-      n = chess.turn() === userColor ? 2 : 1;
-      if (history.length < n) n = history.length;
-    }
     for (let i = 0; i < n; i++) {
       chess.undo();
       history.pop();
@@ -573,10 +642,8 @@ export function render(main) {
     view(fens.length - 1, false);
     syncLocalOrientation();
     save();
-    coachBubble.textContent = t('game.undone');
-    markAssisted();
+    refreshClocks();
     queueAnalysis(fens.length - 1);
-    if (game.mode === 'bot' && chess.turn() !== userColor) maybeBotMove();
   }
 
   async function offerDraw() {
@@ -585,6 +652,7 @@ export function render(main) {
       if (await confirmModal(t('game.drawConfirm'), t('game.drawAccept'))) finish({ winner: null, reason: 'agreement' });
       return;
     }
+    if (lan) { requestDraw(); return; }
     if (history.length < 20) { coachBubble.textContent = `${bot.name.split(' ')[0]}: ${t('game.drawTooEarly')}`; return; }
     try {
       const res = await getAnalysisEngine('lite').analyse(chess.fen(), { depth: 12 });
@@ -609,20 +677,134 @@ export function render(main) {
     finish({ winner: oppColor, reason: 'resign' });
   }
 
+  // ---------- Wi-Fi rakibi ----------
+  let askKind = null; // baloncukta bekleyen teklif: 'draw' | 'undo'
+  let offered = null; // benim bekleyen teklifim
+  let awayTimer = 0;
+
+  /** Rakibin teklifini baloncukta iki düğmeyle sorar: tahtayı kapatmaz, saat işlerken oyunu bölmez. */
+  function ask(kind, text, onYes) {
+    askKind = kind;
+    const answer = (yes) => { clearAsk(); if (yes) onYes(); else sendLan({ t: 'no', id: game.id, what: kind }); };
+    coachBubble.replaceChildren(h('div', {}, text), h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } },
+      h('button', { class: 'btn small primary', onclick: () => answer(true) }, t('lan.accept')), h('button', { class: 'btn small', onclick: () => answer(false) }, t('lan.decline'))));
+  }
+  function clearAsk() {
+    offered = null;
+    if (!askKind) return;
+    askKind = null;
+    coachBubble.textContent = '';
+  }
+  function offer(kind, text) {
+    if (!isLinked()) { toast(t('lan.lost')); return; }
+    offered = kind;
+    coachBubble.textContent = text;
+    sendLan({ t: kind, id: game.id, ply: history.length });
+  }
+  function requestDraw() {
+    if (askKind === 'draw') { clearAsk(); finish({ winner: null, reason: 'agreement' }); return; } // ikisi de istiyor
+    offer('draw', t('lan.drawSent'));
+  }
+  function requestUndo() {
+    if (!history.some((m) => m.color === userColor)) return;
+    offer('undo', t('lan.undoSent'));
+  }
+
+  function refreshLink() {
+    if (!lan) return;
+    const on = isLinked();
+    linkTag.textContent = t(on ? 'lan.on' : game.result ? 'lan.off' : 'lan.connecting');
+    linkTag.classList.toggle('gold', on);
+    clearTimeout(awayTimer);
+    if (on || game.result) { if (awayNote) { awayNote = false; coachBubble.textContent = game.result ? '' : t('lan.back', { name: game.oppName }); } return; }
+    awayNote = true;
+    coachBubble.textContent = t('lan.away', { name: game.oppName });
+    if (history.length) awayTimer = setTimeout(() => {
+      coachBubble.append(h('div', { style: { marginTop: '8px' } }, h('button', { class: 'btn small', onclick: () => finish({ winner: userColor, reason: 'abandon' }) }, t('lan.claim'))));
+    }, ABANDON_MS);
+  }
+  let awayNote = false;
+
+  const sendSync = () => sendLan({ t: 'sync', id: game.id, ...lineOf(game) });
+  function setRivalClock(ms) {
+    if (game.tc && Number.isFinite(ms)) game.clocks[oppColor] = Math.max(0, Math.min(24 * 3600000, ms));
+  }
+
+  /** Karşı tarafın oyun hâlini bizimkiyle birleştirir (kurallar: lan-sync.js). */
+  function merge(m) {
+    const theirs = readLine(m, game.id);
+    if (!theirs) return;
+    if (game.result) { if (!theirs.result) sendSync(); return; }
+    const verdict = compareLines(game, theirs);
+    if (verdict === 'give') { if (theirs.result) finish(theirs.result, true); else sendSync(); return; }
+    if (verdict === 'broken') { console.error('Oyunlar uyuşmuyor'); toast(t('lan.broken'), '', 5000); return; }
+    if (theirs.rev !== game.rev) {
+      let same = 0;
+      while (same < game.moves.length && game.moves[same] === theirs.moves[same]) same++;
+      game.rev = theirs.rev;
+      if (same < game.moves.length) { undoPlies(game.moves.length - same); coachBubble.textContent = t('lan.undone'); }
+    }
+    for (const uci of theirs.moves.slice(game.moves.length)) if (!game.result) applyMove(uciToMove(uci));
+    setRivalClock(theirs.clocks?.[oppColor]);
+    save();
+    if (theirs.result && !game.result) finish(theirs.result, true);
+    else if (!game.result) playPremove();
+    refreshClocks();
+  }
+
+  function onLanMessage(m) {
+    if (m.t === 'bye') {
+      if (!game.result) finish({ winner: userColor, reason: 'abandon' }, true);
+      leaveLan();
+      return;
+    }
+    if (m.id !== game.id) return;
+    if (m.t === 'sync' || m.t === 'start') { merge(m); return; }
+    if (game.result) { sendSync(); return; }
+    if (m.t === 'move') {
+      // Sıradaki hamle değilse aradaki bir mesaj kaçmıştır: bütün oyun istenir
+      const legal = m.rev === game.rev && m.ply === history.length + 1 && chess.turn() === oppColor && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m.uci);
+      if (!legal || !applyMove(uciToMove(m.uci))) { sendSync(); return; }
+      setRivalClock(m.left);
+      flagged = null;
+      save();
+      refreshClocks();
+      if (!game.result) playPremove();
+    } else if (m.t === 'draw') {
+      if (offered === 'draw') finish({ winner: null, reason: 'agreement' });
+      else ask('draw', t('lan.drawAsk', { name: game.oppName }), () => finish({ winner: null, reason: 'agreement' }));
+    } else if (m.t === 'undo' && opts.takebacks && m.ply === history.length) {
+      ask('undo', t('lan.undoAsk', { name: game.oppName }), () => {
+        undoPlies(Math.min(history.length, chess.turn() === oppColor ? 2 : 1));
+        game.rev++;
+        save();
+        sendSync();
+      });
+    } else if (m.t === 'no' && offered === m.what) {
+      offered = null;
+      coachBubble.textContent = t(m.what === 'draw' ? 'lan.drawNo' : 'lan.undoNo', { name: game.oppName });
+    }
+  }
+  const detach = lan ? attachGame({ onMessage: onLanMessage, onLink: (on) => { lastTick = null; refreshLink(); if (on) sendSync(); } }) : null;
+
   // ---------- Başlat ----------
   refreshMoveList();
   view(fens.length - 1, false);
   refreshClocks();
-  if (history.length === 0) { playSound('start'); board.playIntro(); rival?.greet(); }
+  // Yeni oyun: kapışma sahnesi, ardından taşlar dizilir. Bot beyazsa sahne bitmeden oynamaz.
+  const opening = history.length === 0 && (bot || lan) ? versus(boardWrap, { bot, opponent: game.oppName, name: userName, rating: lan ? '' : p.rating }) : Promise.resolve();
+  if (history.length === 0) opening.then(() => { if (destroyed) return; playSound('start'); if (!history.length) board.playIntro(); rival?.greet(); });
   queueAnalysis(fens.length - 1);
   const unbind = bindNavKeys({
     onFirst: () => view(0), onPrev: () => view(viewPly - 1), onNext: () => view(viewPly + 1), onLast: () => view(fens.length - 1),
     onFlip: () => { board.flip(); swapBars(); },
   });
-  if (game.mode === 'bot' && chess.turn() !== userColor) maybeBotMove();
+  opening.then(() => { if (!destroyed && game.mode === 'bot' && chess.turn() !== userColor) maybeBotMove(); });
 
   return () => {
     destroyed = true;
+    detach?.();
+    clearTimeout(awayTimer);
     botToken++;
     analysisGen++;
     clearInterval(clockTimer);

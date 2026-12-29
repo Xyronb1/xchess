@@ -5,12 +5,13 @@ import { classIcon, ICONS } from './icons.js';
 import { formatScore, expectedPoints } from './engine.js';
 import { getSettings } from './store.js';
 import { playSound } from './sound.js';
+import { flagUrl } from './data/bots.js';
 import { t } from './i18n.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 
-const HAPTIC_MS = { pick: 8, premove: 14, illegal: 28 };
+const HAPTIC_MS = { pick: 8, premove: 14, illegal: 28, slam: 34, slash: 18, slashBig: [22, 40, 30], guard: 14, rise: 20, mate: [60, 50, 110] };
 
 /** Taşa dokunma hissi: ses, telefonda ayrıca kısa titreşim. */
 function boardFeel(kind) {
@@ -22,8 +23,14 @@ function boardFeel(kind) {
 export function createBoard(container, opts = {}) {
   const s = getSettings();
   return new Board(container, {
-    coords: s.coords, animMs: s.animMs, showDests: s.showDests, autoQueen: s.autoQueen, premove: s.premove, effects: s.effects, onFeel: boardFeel, ...opts,
+    coords: s.coords, animMs: s.animMs, showDests: s.showDests, autoQueen: s.autoQueen, premove: s.premove, effects: s.effects, onFeel: boardFeel,
+    labels: { mate: t('fx.mate'), mated: t('fx.mated') }, ...opts,
   });
+}
+
+/** Hamleden sonra tahtaya verilecek bilgi: son hamle ve şah altındaki kare. */
+export function afterMove(chess, m) {
+  return { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null };
 }
 
 /** Alınan taşlar ve malzeme farkı (FEN'den). color: bu oyuncunun aldığı taşlar */
@@ -49,7 +56,7 @@ export function playerBar({ avatar, name, rating, flagCc, clock = false, isWhite
   const cap = h('div', { class: 'captured' });
   const clockEl = clock ? h('div', { class: `clock ${isWhiteClock ? 'white-side' : ''}` }, '--:--') : null;
   const nameEl = h('div', { class: 'pname' }, name, rating ? h('span', { class: 'rt' }, `(${rating})`) : null,
-    flagCc ? h('img', { class: 'flag-inline', src: `vendor/flags/${flagCc}.svg`, alt: '', style: { marginLeft: '6px' } }) : null);
+    flagCc ? h('img', { class: 'flag-inline', src: flagUrl(flagCc), alt: '', style: { marginLeft: '6px' } }) : null);
   const el = h('div', { class: 'player-bar' }, avatar, h('div', { class: 'info' }, nameEl, cap), clockEl);
   return {
     el, clockEl, nameEl,
@@ -99,11 +106,15 @@ export class MoveList {
     this.current = 0;
     this.startBlack = false;
     this.startNumber = 1;
+    this.drawn = []; // ekrandaki hücreler (san|sınıf)
   }
   setStart(fen) {
     const parts = fen.split(' ');
     this.startBlack = parts[1] === 'b';
     this.startNumber = Number(parts[5]) || 1;
+    this.drawn = [];
+    this.cellByPly = null;
+    this.el.replaceChildren();
   }
   set(sans, classes = []) {
     this.sans = sans;
@@ -126,14 +137,22 @@ export class MoveList {
     if (!cur) { this.el.scrollLeft = this.current === 0 ? 0 : this.el.scrollWidth; return; }
     this.el.scrollLeft = cur.offsetLeft - (this.el.clientWidth - cur.offsetWidth) / 2;
   }
+  /** Yalnızca değişen satırdan sonrasını yeniden kurar: uzun oyunda her hamle bütün listeyi çizmez. */
   render() {
-    const frag = document.createDocumentFragment();
-    this.cellByPly = new Map();
+    this.cellByPly ??= new Map();
     const cells = this.startBlack ? [null, ...this.sans] : this.sans;
-    for (let i = 0; i < cells.length; i += 2) {
+    const shift = this.startBlack ? 1 : 0;
+    const keys = cells.map((san, i) => `${san}|${this.classes[i - shift] || ''}`);
+    let same = 0;
+    while (same < keys.length && same < this.drawn.length && keys[same] === this.drawn[same]) same++;
+    const first = same === keys.length && same === this.drawn.length ? cells.length : same - (same % 2);
+    this.drawn = keys;
+    for (const ply of [...this.cellByPly.keys()]) if (ply + shift > first) this.cellByPly.delete(ply);
+    const frag = document.createDocumentFragment();
+    for (let i = first; i < cells.length; i += 2) {
       frag.append(h('div', { class: 'no' }, `${this.startNumber + i / 2}.`));
       for (let j = 0; j < 2; j++) {
-        const idx = i + j - (this.startBlack ? 1 : 0); // sans dizisindeki indeks
+        const idx = i + j - shift; // sans dizisindeki indeks
         const san = cells[i + j];
         if (san === undefined || san === null) { frag.append(h('div', { class: 'mv' }, san === null ? '...' : '')); continue; }
         const cls = this.classes[idx];
@@ -143,10 +162,17 @@ export class MoveList {
         frag.append(cell);
       }
     }
-    this.el.replaceChildren(frag);
+    const keep = (Math.ceil(first / 2)) * 3; // satır başına üç öğe: numara, beyaz, siyah
+    while (this.el.childElementCount > keep) this.el.lastElementChild.remove();
+    this.el.append(frag);
     this.scrollToCurrent();
   }
+  /** Görünür kılma işi karede bir kez yapılır: her çağrıda sayfayı ölçtürmek yavaş telefonda takılma yapıyordu. */
   scrollToCurrent() {
+    if (this.scrolling) return;
+    this.scrolling = requestAnimationFrame(() => { this.scrolling = 0; this.scrollNow(); });
+  }
+  scrollNow() {
     const cur = this.cellByPly?.get(this.current);
     if (cur) {
       const parent = this.el.parentElement;

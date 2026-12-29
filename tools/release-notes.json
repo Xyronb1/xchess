@@ -1,0 +1,39 @@
+{
+ "version": "1.1.1",
+ "tr": [
+  "Yeni ad ve logo: XR Chess",
+  "Anime dövüş sahneleri: şah, taş alma, terfi, rok ve mat. Bulmaca ve derslerde de var",
+  "Aynı Wi-Fi'da iki cihazla oyna: masa kur, arkadaşın listeden katılsın. PC ve telefon birbirine karşı oynayabilir",
+  "Mat Arenası: merdiven, sprint, seri, hafıza matı, motora karşı bitirme ve 20 mat kalıbı",
+  "Kaçırdığın bulmacalar tekrar geliyor, en zayıf teman sana öneriliyor",
+  "Mattan sonra \"Son vuruşu izle\" ile ağır çekim",
+  "Oyun başında VS sahnesi, ana sayfada kendi oynayan efsane oyunlar",
+  "Günlük görevler, XP ve seviyeler",
+  "Oyun artık kendini güncelliyor",
+  "Ana sayfada Destek düğmesi; yavaş telefonlarda daha akıcı oyun"
+ ],
+ "en": [
+  "New name and logo: XR Chess",
+  "Anime battle scenes for checks, captures, promotions, castling and checkmate, in puzzles and lessons too",
+  "Play on the same Wi-Fi with two devices: open a table and your friend joins from the list. PC and phone can play each other",
+  "Mate Arena: ladder, sprint, streak, memory mate, finishing against the engine and 20 mating patterns",
+  "Missed puzzles come back for review and your weakest theme is suggested",
+  "\"Watch the final blow\" replays the mating move in slow motion",
+  "Versus intro before games, legendary games playing on the home page",
+  "Daily missions, XP and levels",
+  "The game now updates itself",
+  "Support button on the home page; smoother play on slow phones"
+ ],
+ "ru": [
+  "Новое имя и логотип: XR Chess",
+  "Аниме-сцены для шаха, взятия, превращения, рокировки и мата, в задачах и уроках тоже",
+  "Игра в одной сети Wi-Fi на двух устройствах: откройте стол, друг сядет за него из списка. ПК и телефон играют друг с другом",
+  "Арена матов: лестница, спринт, серия, мат по памяти, добивание движка и 20 узоров",
+  "Нерешённые задачи возвращаются, а слабая тема предлагается для тренировки",
+  "«Последний удар» показывает матовый ход в замедлении",
+  "Заставка VS перед партией и легендарные партии на главной",
+  "Ежедневные задания, XP и уровни",
+  "Игра теперь обновляется сама",
+  "Кнопка поддержки на главной; игра плавнее на медленных телефонах"
+ ]
+}

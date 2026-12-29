@@ -58,7 +58,8 @@ export function render(main, { route, query }) {
   function renderLeft() {
     left.innerHTML = '';
     if (local) {
-      left.append(h('div', { class: 'card' }, h('h3', {}, t('play.localHead')), h('p', { class: 'muted' }, t('play.localText'))));
+      left.append(h('div', { class: 'card' }, h('h3', {}, t('play.localHead')), h('p', { class: 'muted' }, t('play.localText')),
+        h('a', { class: 'btn', href: '#/lan', html: `${ICONS.wifi}<span>${t('lan.title')}</span>` })));
       return;
     }
     left.append(
@@ -114,7 +115,8 @@ export function render(main, { route, query }) {
           h('input', { type: 'checkbox', checked: state.options[o.key], onchange: (e) => { state.options[o.key] = e.target.checked; } }), t(`opt.${o.key}`))))),
       h('div', { class: 'opt-group' }, h('label', {}, t('play.fromPosition')), fenInput),
       h('button', { class: 'btn primary big', onclick: start, html: `${ICONS.play}<span>${local ? t('play.startLocal') : t('play.start')}</span>` }),
-      local ? null : h('div', { style: { marginTop: '10px' } }, h('a', { class: 'btn ghost', href: '#/local', html: `${ICONS.friends}<span>${t('play.withFriend')}</span>` })),
+      local ? null : h('div', { style: { marginTop: '10px' } }, h('a', { class: 'btn ghost', href: '#/local', html: `${ICONS.friends}<span>${t('play.withFriend')}</span>` }),
+        h('a', { class: 'btn ghost', href: '#/lan', html: `${ICONS.wifi}<span>${t('lan.title')}</span>` })),
     );
   }
 

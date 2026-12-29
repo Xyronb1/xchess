@@ -143,12 +143,20 @@ const DESKTOP_SCENES = {
       if (done) break;
       await cdp.eval("document.querySelector('.modal .icon-btn.x')?.click(); return true;");
       await cdp.eval(`const click = ${CLICK_SQ}; click('h5'); click('f7'); return true;`);
+      if (i === 0) { await sleep(420); await shot(cdp, 'checkmate'); } // çatlakların yayıldığı an
       await sleep(1500);
     }
     await waitFor(cdp, "document.querySelector('.quick-review') && !document.querySelector('.quick-review .spinner') && /\\d/.test(document.querySelector('.quick-review').innerText)", 90000);
     await sleep(900);
     await shot(cdp, 'game-over');
     await cdp.eval("document.querySelector('.modal .icon-btn.x')?.click(); return true;");
+  },
+  async versus(cdp, base) {
+    await go(cdp, base, '#/stats', 300);
+    await cdp.eval(`localStorage.setItem('xchess:current', ${JSON.stringify(currentGame('tamar', []))}); return true;`);
+    await go(cdp, base, '#/game', 950);
+    await shot(cdp, 'versus');
+    await sleep(1500);
   },
   async review(cdp, base) {
     await go(cdp, base, '#/review/opera', 1500);
@@ -172,6 +180,7 @@ const DESKTOP_SCENES = {
   },
   async puzzles(cdp, base) { await go(cdp, base, '#/puzzles', 1500); await shot(cdp, 'puzzles'); },
   async puzzle(cdp, base) { await go(cdp, base, '#/puzzle/theme/mateIn2', 2600); await shot(cdp, 'puzzle'); },
+  async mates(cdp, base) { await go(cdp, base, '#/mates', 1500); await shot(cdp, 'mates'); },
   async lessons(cdp, base) { await go(cdp, base, '#/lessons', 1500); await shot(cdp, 'lessons'); },
   async stats(cdp, base) { await go(cdp, base, '#/stats', 1500); await shot(cdp, 'stats'); },
   async themes(cdp, base) {

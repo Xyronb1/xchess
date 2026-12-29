@@ -1,5 +1,5 @@
 // Tahta efektleri: taş kırılması, dalga, konfeti, açılış dizilişi. Hepsi Web Animations ile, bitince kendini siler.
-// Düzey: 'full' (hepsi) | 'soft' (parçacıksız) | 'off'
+// Düzey: 'anime' (dövüş sahneleri, bkz. battle.js) | 'full' (klasik) | 'soft' (parçacıksız) | 'off'
 
 const REDUCED = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const canAnimate = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function' && !REDUCED.matches;

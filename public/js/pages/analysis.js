@@ -95,10 +95,12 @@ export function render(main, { query }) {
 
   function view(ply) {
     ply = Math.max(0, Math.min(fens.length - 1, ply));
+    const forward = ply === viewPly + 1;
     viewPly = ply;
     const c = new Chess(fens[ply]);
     const last = ply > 0 ? moves[ply - 1] : null;
     board.setPosition(fens[ply], { lastMove: last ? [last.from, last.to] : null, check: c.inCheck() ? c.findPiece({ type: 'k', color: c.turn() })[0] : null });
+    if (forward && c.isCheckmate()) board.showMate(c.turn());
     board.set({ movable: 'both', turn: c.turn() });
     moveList.setCurrent(ply);
     openingEl.textContent = startFen === new Chess().fen() ? L(openingName(moves.slice(0, ply).map((m) => m.san)) || '') : t('an.custom');
@@ -192,7 +194,7 @@ export function render(main, { query }) {
     const c = new Chess(startFen);
     for (const m of moves) c.move(m.san);
     if (startFen !== new Chess().fen()) { c.setHeader('SetUp', '1'); c.setHeader('FEN', startFen); }
-    c.setHeader('Event', 'Xchess Analysis');
+    c.setHeader('Event', 'XR Chess Analysis');
     download('xchess-analysis.pgn', c.pgn());
   }
 

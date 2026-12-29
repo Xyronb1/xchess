@@ -3,12 +3,16 @@ import { h, toast, todayKey, seededRng } from '../util.js';
 import { createBoard } from '../components.js';
 import { PuzzleRunner } from '../puzzle-runner.js';
 import { loadPuzzles, loadExtraPuzzles, loadThemePuzzles, themeLabel, themeGoal, groupLabel, THEME_GROUPS, THEMES } from '../data/puzzle-data.js';
-import { getProfile, updateProfile, eloUpdate, checkAchievements, markActivity } from '../store.js';
+import { getProfile, updateProfile, eloUpdate, checkAchievements, markActivity, addRetry, dueRetries, gradeRetry, getRetries, noteThemes, themeRates } from '../store.js';
+import { track } from '../missions.js';
 import { ICONS } from '../icons.js';
 import { refreshNav } from '../app.js';
 import { t } from '../i18n.js';
 
 const MATE_THEMES = ['mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'mateIn5'];
+
+/** Karne ve öneride sayılan, çalışılabilir temalar (evre ve uzunluk temaları anlam taşımaz). */
+export const SKILL_THEMES = THEME_GROUPS.filter((g) => g.id !== 'phases' && g.id !== 'mates').flatMap((g) => g.themes);
 
 /** Bulmacanın hedef cümlesi: matsa "N hamlede mat et", değilse tema veya genel hedef. */
 function goalOf(puzzle, theme) {
@@ -32,6 +36,7 @@ async function loadThemeIndex() {
 
 export async function render(main, { route, args, query }) {
   if (query.get('daily') === '1') return renderSolver(main, { kind: 'daily' });
+  if (route === 'puzzle' && args[0] === 'retry') return renderSolver(main, { kind: 'retry' });
   if (route === 'puzzle' && args[0] === 'theme' && THEMES[args[1]]) return renderSolver(main, { kind: 'theme', theme: args[1] });
   if (route === 'puzzle' && args[0]) return renderSolver(main, { kind: 'level', level: Number(args[0]) });
   if (args[0] === 'levels') return renderMap(main);
@@ -50,6 +55,9 @@ async function renderHub(main) {
   const solved = Object.values(p.puzzles).filter((x) => x.solved).length;
   const next = nextLevel(puzzles, p.puzzles);
   const dailyDone = p.daily.date === todayKey() && p.daily.solved;
+  const due = dueRetries().length;
+  const waiting = getRetries().length;
+  const weak = themeRates(SKILL_THEMES)[0];
   const page = h('div', { class: 'page' },
     h('header', { class: 'page-head' },
       h('h1', {}, t('nav.puzzles')),
@@ -63,7 +71,16 @@ async function renderHub(main) {
         h('div', {}, h('div', { class: 'mode-title' }, t('home.daily')), h('div', { class: 'mode-sub' }, dailyDone ? t('puz.dailyDone') : t('puz.dailySub')))),
       h('a', { class: 'mode-card', href: '#/rush' },
         h('span', { class: 'mode-icon', html: ICONS.rush }),
-        h('div', {}, h('div', { class: 'mode-title' }, t('nav.rush')), h('div', { class: 'mode-sub' }, t('puz.rushSub'))))),
+        h('div', {}, h('div', { class: 'mode-title' }, t('nav.rush')), h('div', { class: 'mode-sub' }, t('puz.rushSub')))),
+      h('a', { class: 'mode-card', href: '#/mates' },
+        h('span', { class: 'mode-icon', html: ICONS.mates }),
+        h('div', {}, h('div', { class: 'mode-title' }, t('nav.mates')), h('div', { class: 'mode-sub' }, t('puz.matesSub')))),
+      waiting ? h('a', { class: `mode-card ${due ? '' : 'idle'}`, href: due ? '#/puzzle/retry' : '#/puzzles' },
+        h('span', { class: 'mode-icon', html: ICONS.retry }),
+        h('div', {}, h('div', { class: 'mode-title' }, t('puz.retryQueue')), h('div', { class: 'mode-sub' }, due ? t('puz.retryDue', { n: due }) : t('puz.retryLater', { n: waiting })))) : null,
+      weak && weak.rate < 0.75 ? h('a', { class: 'mode-card', href: `#/puzzle/theme/${weak.theme}` },
+        h('span', { class: 'mode-icon', html: ICONS.hint }),
+        h('div', {}, h('div', { class: 'mode-title' }, t('puz.weak', { name: themeLabel(weak.theme) })), h('div', { class: 'mode-sub' }, t('puz.weakSub', { p: Math.round(weak.rate * 100) })))) : null),
     h('div', { class: 'row', style: { margin: '4px 0 18px' } }, h('a', { class: 'link', href: '#/puzzles/levels' }, t('puz.map'))));
 
   for (const g of THEME_GROUPS) {
@@ -139,6 +156,9 @@ async function renderSolver(main, mode) {
     const mid = pool.filter((x) => x.rating >= 1000 && x.rating <= 1900);
     const choices = mid.length ? mid : pool;
     puzzle = choices[Math.floor(rng() * choices.length)];
+  } else if (kind === 'retry') {
+    [puzzle] = dueRetries();
+    if (!puzzle) { toast(t('puz.retryEmpty')); location.hash = '#/puzzles'; return null; }
   } else if (kind === 'theme') {
     try { list = await loadThemePuzzles(mode.theme); } catch { list = []; }
     if (!list.length) { toast(t('puz.themeEmpty')); location.hash = '#/puzzles'; return null; }
@@ -162,9 +182,9 @@ async function renderSolver(main, mode) {
   const hintBtn = h('button', { class: 'btn', html: `${ICONS.hint}<span>${t('game.hint')}</span>` });
   const solBtn = h('button', { class: 'btn', html: `${ICONS.eye}<span>${t('puz.showSolution')}</span>` });
   const retryBtn = h('button', { class: 'btn', html: `${ICONS.retry}<span>${t('puz.retry')}</span>` });
-  const nextLabel = kind === 'daily' ? t('puz.backToPuzzles') : kind === 'theme' ? t('puz.nextPuzzle') : t('puz.nextLevel');
+  const nextLabel = kind === 'daily' ? t('puz.backToPuzzles') : kind === 'theme' || kind === 'retry' ? t('puz.nextPuzzle') : t('puz.nextLevel');
   const nextBtn = h('button', { class: kind === 'level' ? 'btn primary big' : 'btn big', html: `<span>${nextLabel}</span>${ICONS.next}` });
-  const title = kind === 'daily' ? `${t('home.daily')} · ${todayKey()}` : kind === 'theme' ? themeLabel(mode.theme) : `${t('puz.level')} ${level} / ${list.length}`;
+  const title = kind === 'retry' ? t('puz.retryQueue') : kind === 'daily' ? `${t('home.daily')} · ${todayKey()}` : kind === 'theme' ? themeLabel(mode.theme) : `${t('puz.level')} ${level} / ${list.length}`;
   const backHref = kind === 'level' ? '#/puzzles/levels' : '#/puzzles';
   const side = h('div', { class: 'side-panel compact' },
     h('div', { class: 'side-head' }, h('a', { class: 'back-link', href: backHref, html: ICONS.prev, title: t('common.back') }), h('span', {}, title),
@@ -175,7 +195,7 @@ async function renderSolver(main, mode) {
 
   const board = createBoard(boardWrap, { movable: null });
   const profile = getProfile();
-  const firstTry = kind === 'daily' ? !(profile.daily.date === todayKey())
+  const firstTry = kind === 'retry' ? false : kind === 'daily' ? !(profile.daily.date === todayKey())
     : kind === 'theme' ? true : !profile.puzzles[level];
   let attemptCounted = false;
   const goal = goalOf(puzzle, mode.theme);
@@ -203,7 +223,12 @@ async function renderSolver(main, mode) {
 
   /** İlerleme: bölüm açılır, tema sayacı ilerler, günün bulmacası işaretlenir. */
   function recordProgress(success, stars, shown) {
-    updateProfile((p) => {
+    // Aynı bölümü tekrar çözmek veya çözümü izlemek XP vermez
+    const fresh = success && !shown && !(kind === 'level' && getProfile().puzzles[level]?.solved) && !(kind === 'daily' && getProfile().daily.date === todayKey() && getProfile().daily.solved);
+    noteThemes(puzzle.themes, success);
+    if (kind === 'retry') gradeRetry(puzzle.id, success);
+    else if (!success) addRetry(puzzle);
+    if (kind !== 'retry') updateProfile((p) => {
       if (kind === 'daily') {
         p.daily = { date: todayKey(), solved: success || (p.daily.date === todayKey() && p.daily.solved) };
         return;
@@ -222,6 +247,7 @@ async function renderSolver(main, mode) {
     });
     markActivity();
     checkAchievements();
+    if (fresh) track('puzzle');
     refreshNav();
   }
 
@@ -251,6 +277,11 @@ async function renderSolver(main, mode) {
   retryBtn.onclick = () => { runner.start(); showGoal(); };
   nextBtn.onclick = () => {
     if (kind === 'daily') { location.hash = '#/puzzles'; return; }
+    if (kind === 'retry') {
+      if (!finished) recordProgress(false, 0, true);
+      location.hash = dueRetries().length ? `#/puzzle/retry?n=${Date.now() % 100000}` : '#/puzzles';
+      return;
+    }
     if (kind === 'theme') {
       if (!finished) recordProgress(false, 0, true); // atlanan bulmaca da sayılır, sıradakine geçilir
       location.hash = `#/puzzle/theme/${mode.theme}?n=${Date.now() % 100000}`;
@@ -262,7 +293,7 @@ async function renderSolver(main, mode) {
     else { toast(t('puz.allDone')); location.hash = '#/puzzles/levels'; }
   };
 
-  ratingInfo.textContent = firstTry ? '' : t('puz.replay');
+  ratingInfo.textContent = firstTry ? '' : t(kind === 'retry' ? 'puz.retryInfo' : 'puz.replay');
   if (kind === 'theme') showThemes();
   runner.start();
   showGoal();

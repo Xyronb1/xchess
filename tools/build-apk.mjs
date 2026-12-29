@@ -1,6 +1,6 @@
-// Xchess.apk derleyici (Gradle'sız): javac -> d8 -> aapt2 -> aapt add -> zipalign -> apksigner.
+// XR-Chess.apk derleyici (Gradle'sız): javac -> d8 -> aapt2 -> aapt add -> zipalign -> apksigner.
 // public/ klasörünün tamamı APK'nın assets/public klasörüne konur; Android kabuğu android/ altında.
-// Kullanım: node tools/build-apk.mjs [--out dist/Xchess.apk] [--tools C:\Users\<ad>\Android-Build] [--public]
+// Kullanım: node tools/build-apk.mjs [--out dist/XR-Chess.apk] [--tools C:\Users\<ad>\Android-Build] [--public]
 // --public: dağıtım derlemesi; sadece yerelde duran dosyalar (LOCAL_ONLY, ör. özel tahta dokusu) APK'ya girmez
 // Araç klasörü: --tools > XCHESS_ANDROID_HOME > %USERPROFILE%\Android-Build (jdk\, sdk\, keys\)
 import fs from 'node:fs';
@@ -26,7 +26,7 @@ function parseCli() {
   try {
     const { values } = parseArgs({
       options: {
-        out: { type: 'string', default: path.join('dist', 'Xchess.apk') },
+        out: { type: 'string', default: path.join('dist', 'XR-Chess.apk') },
         tools: { type: 'string' },
         public: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h' },
@@ -127,7 +127,7 @@ function ensureKeystore(keysDir, keytool) {
 function main() {
   const args = parseCli();
   if (args.help) {
-    console.log('Kullanım: node tools/build-apk.mjs [--out dist/Xchess.apk] [--tools <Android-Build klasörü>] [--public]');
+    console.log('Kullanım: node tools/build-apk.mjs [--out dist/XR-Chess.apk] [--tools <Android-Build klasörü>] [--public]');
     return;
   }
   const toolsDir = path.resolve(args.tools || process.env.XCHESS_ANDROID_HOME || path.join(os.homedir(), 'Android-Build'));

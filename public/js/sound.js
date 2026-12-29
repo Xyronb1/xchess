@@ -62,18 +62,95 @@ function note(time, freq, { dur = 0.12, gain = 0.22, warm = 0.3, sub = 0 } = {})
 }
 
 let noiseBuffer = null;
+let master = null;
+
+/** Dövüş seslerinin ortak çıkışı: üst üste binen darbeler cızırdamasın diye sıkıştırıcıdan geçer. */
+function arena() {
+  const ac = audio();
+  if (!ac) return null;
+  if (!master) {
+    master = ac.createDynamicsCompressor();
+    master.threshold.value = -16;
+    master.ratio.value = 6;
+    master.connect(ac.destination);
+    // Kısa salon yankısı: darbeler kuru ve yapay durmasın
+    const tail = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.55), ac.sampleRate);
+    const data = tail.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3.2;
+    const room = ac.createConvolver();
+    room.buffer = tail;
+    const wet = ac.createGain();
+    wet.gain.value = 0.2;
+    master.connect(room).connect(wet).connect(ac.destination);
+  }
+  return master;
+}
+
+function noise(ac) {
+  if (!noiseBuffer) {
+    noiseBuffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.2), ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuffer;
+}
+
+/** Alçalan davul: yere çakılma gövdesi. */
+function thud(t, { from = 150, to = 42, dur = 0.24, gain = 0.5 } = {}) {
+  const ac = audio(); const out = arena();
+  const o = ac.createOscillator(); const g = ac.createGain();
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur * 0.7);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+/** Süpürülen gürültü: rüzgar, kılıç, moloz. from -> to: süzgeç frekansı. */
+function sweep(t, { from, to, dur, gain, q = 1.2, type = 'bandpass', attack = 0.01 }) {
+  const ac = audio(); const out = arena();
+  const src = ac.createBufferSource(); const f = ac.createBiquadFilter(); const g = ac.createGain();
+  src.buffer = noise(ac);
+  f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(t, Math.random() * 0.2); src.stop(t + dur + 0.02);
+}
+
+/** Kısa çıtırtılar: tahtanın çatlaması. */
+function crackle(t, n, spread, gain) {
+  for (let i = 0; i < n; i++) sweep(t + (i / n) ** 1.6 * spread, { from: 1400 + Math.random() * 2600, to: 700, dur: 0.03 + Math.random() * 0.03, gain: gain * (1 - i / (n * 1.4)), q: 2.5, attack: 0.002 });
+}
+
+const ting = (t, freq, dur, gain) => { tone(t, freq, dur, 'sine', gain); tone(t, freq * 2.76, dur * 0.6, 'sine', gain * 0.45); };
+
+/** Anime sahnelerinin sesleri; taş seslerinin üstüne darbe anında çalınır. */
+const BATTLE = {
+  slam: (t) => { thud(t, { gain: 0.46 }); sweep(t, { from: 900, to: 220, dur: 0.16, gain: 0.3, q: 0.7 }); sweep(t + 0.02, { from: 500, to: 2600, dur: 0.34, gain: 0.07 }); crackle(t + 0.03, 4, 0.12, 0.12); },
+  slash: (t) => { sweep(t, { from: 5200, to: 900, dur: 0.17, gain: 0.2, q: 1.6 }); ting(t + 0.02, 2350, 0.22, 0.02); thud(t + 0.02, { from: 120, dur: 0.14, gain: 0.2 }); },
+  slashBig: (t) => { sweep(t, { from: 6200, to: 700, dur: 0.22, gain: 0.26, q: 1.4 }); sweep(t + 0.09, { from: 1200, to: 6400, dur: 0.2, gain: 0.17, q: 1.4 }); ting(t + 0.04, 1980, 0.5, 0.035); thud(t + 0.02, { gain: 0.42, dur: 0.3 }); crackle(t + 0.05, 5, 0.16, 0.12); },
+  guard: (t) => { thud(t, { from: 190, to: 95, dur: 0.14, gain: 0.2 }); ting(t, 1320, 0.26, 0.022); },
+  rise: (t) => { sweep(t, { from: 400, to: 5200, dur: 0.6, gain: 0.08, attack: 0.2 }); [523, 784, 1047, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.32, 'sine', 0.05)); },
+  mate: (t) => {
+    thud(t, { from: 170, to: 30, dur: 0.75, gain: 0.7 });
+    sweep(t, { from: 1600, to: 120, dur: 0.5, gain: 0.36, q: 0.6 });
+    crackle(t + 0.07, 15, 0.62, 0.22);
+    ting(t + 0.02, 311, 1.2, 0.05);
+    thud(t + 0.64, { from: 110, to: 38, dur: 0.32, gain: 0.4 }); // şah devrildi
+  },
+};
 
 /** Kısa çarpma gürültüsü: süzgeçten geçen beyaz gürültü (taşın tahtaya değdiği an). */
 function knock(time, { freq, q = 1, dur = 0.03, gain = 0.3 }) {
   const ac = audio();
   if (!ac) return;
-  if (!noiseBuffer) {
-    noiseBuffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.25), ac.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
   const src = ac.createBufferSource();
-  src.buffer = noiseBuffer;
+  src.buffer = noise(ac);
   const bp = ac.createBiquadFilter();
   bp.type = 'bandpass';
   bp.frequency.value = freq;
@@ -167,6 +244,7 @@ export function playSound(kind) {
   const ac = audio();
   if (!ac) return;
   const t = ac.currentTime + 0.005;
+  if (BATTLE[kind]) { if (s.battleSound) BATTLE[kind](t); return; }
   const pack = PACKS[s.soundPack] || PACKS.notes;
   if (pack[kind]) { pack[kind](t); return; }
   switch (kind) {

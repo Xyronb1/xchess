@@ -1,7 +1,7 @@
 // Dersler: kategori listesi ve adım adım ders oynatıcı (metin, quiz, hamle bul, motora karşı hedef, açılış satırı, bulmaca seti).
 import { Chess } from '../../vendor/chess.js';
 import { h, toast, sleep, uciToMove } from '../util.js';
-import { createBoard } from '../components.js';
+import { createBoard, afterMove } from '../components.js';
 import { PuzzleRunner } from '../puzzle-runner.js';
 import { getAnalysisEngine, scoreValue } from '../engine.js';
 import { getProfile, updateProfile, checkAchievements, markActivity } from '../store.js';
@@ -10,6 +10,7 @@ import { soundForMove, playSound } from '../sound.js';
 import { refreshNav } from '../app.js';
 import { t, L } from '../i18n.js';
 import { themeGoal } from '../data/puzzle-data.js';
+import { track } from '../missions.js';
 
 let lessonsCache = null;
 async function loadLessons() {
@@ -84,6 +85,13 @@ function renderLesson(main, data, id) {
   const board = createBoard(boardWrap, { movable: null });
   board.setPosition(new Chess().fen(), { animate: false });
 
+  /** Hamleyi gösterir: şah, taş alma ve mat sahneleri derslerde de oynar. solved: adım çözüldü parlaması. won: mat kimin lehine. */
+  function show(chess, m, solved = false, won = null) {
+    board.setPosition(chess.fen(), afterMove(chess, m));
+    if (chess.isCheckmate()) board.showMate(chess.turn(), won);
+    else if (solved) board.celebrate(m.to);
+  }
+
   function setStatus(kind, text) {
     status.className = `puzzle-status ${kind}`;
     status.textContent = text;
@@ -101,6 +109,7 @@ function renderLesson(main, data, id) {
     const already = getProfile().lessons[lesson.id];
     updateProfile((p) => { p.lessons[lesson.id] = Date.now(); });
     markActivity();
+    if (!already) track('lesson');
     checkAchievements();
     refreshNav();
     if (!already) { playSound('win'); toast(`${t('les.completed')}: ${L(lesson.title)} 🎓`); }
@@ -222,7 +231,7 @@ function renderLesson(main, data, id) {
           const ok = check(chess.fen(), m);
           const tmp = new Chess(chess.fen());
           tmp.move(m);
-          board.setPosition(tmp.fen(), { lastMove: [m.from, m.to] });
+          show(tmp, m, ok);
           soundForMove(m, tmp.inCheck());
           if (ok) { board.set({ movable: null }); setStatus('ok', t('common.correct')); playSound('correct'); markStepDone(); return; }
           setStatus('bad', t('les.notWhatAsked'));
@@ -296,7 +305,7 @@ function renderLesson(main, data, id) {
         if (gen !== token || over || destroyed) return;
         if (!res.bestmove) return;
         const om = chess.move(uciToMove(res.bestmove));
-        board.setPosition(chess.fen(), { lastMove: [om.from, om.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null });
+        show(chess, om, false, false);
         soundForMove(om, chess.inCheck());
         if (chess.isCheckmate()) { end(false, t('goal.gotMated')); return; }
         if (chess.isDraw()) {
@@ -334,7 +343,7 @@ function renderLesson(main, data, id) {
             let m;
             try { m = chess.move({ from, to, promotion }); } catch { board.setPosition(chess.fen()); return; }
             board.setArrows([]);
-            board.setPosition(chess.fen(), { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null });
+            show(chess, m);
             soundForMove(m, chess.inCheck());
             afterUserMove(m).catch((err) => { console.error(err); setStatus('bad', t('err.engine')); });
           },
@@ -371,7 +380,7 @@ function renderLesson(main, data, id) {
           const tc = new Chess(step.fen);
           let m;
           try { m = tc.move({ from, to, promotion }); } catch { busy = false; board.setPosition(step.fen); return; }
-          board.setPosition(tc.fen(), { lastMove: [m.from, m.to] });
+          show(tc, m);
           soundForMove(m, tc.inCheck());
           board.set({ movable: null });
           setStatus('', t('les.evaluating'));
@@ -428,7 +437,7 @@ function renderLesson(main, data, id) {
           if (my !== token) return;
           const m = chess.move(uciToMove(step.moves[i]));
           i++;
-          board.setPosition(chess.fen(), { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null });
+          show(chess, m);
           soundForMove(m, chess.inCheck());
           updateProgress();
         }
@@ -456,7 +465,7 @@ function renderLesson(main, data, id) {
             if (wrongTries === 0) score++;
             wrongTries = 0;
             board.setArrows([]);
-            board.setPosition(chess.fen(), { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null });
+            show(chess, m);
             soundForMove(m, chess.inCheck());
             updateProgress();
             board.set({ movable: null, waiting: me });
@@ -471,7 +480,7 @@ function renderLesson(main, data, id) {
             i++;
             wrongTries = 0;
             setStatus('bad', `${t('les.playedInGame')}: ${m.san}`);
-            board.setPosition(chess.fen(), { lastMove: [m.from, m.to] });
+            show(chess, m);
             soundForMove(m, chess.inCheck());
             updateProgress();
             board.set({ movable: null });

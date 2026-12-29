@@ -1,4 +1,4 @@
-// Menü ikonları ve hamle sınıflandırma logoları (hepsi Xchess'e özel çizim).
+// Menü ikonları ve hamle sınıflandırma logoları (hepsi XR Chess'e özel çizim).
 import { L } from './i18n.js';
 
 const s = (body, vb = '0 0 24 24') => `<svg viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -8,6 +8,9 @@ export const ICONS = {
   play: s('<path d="M8 20h9l-1-3c2-2 2.5-5 2-8-.6-3-3-5-6-5l-1 2-2 1c-1.5 1-2.5 2.5-3 4l1.5 1.5L9 12l1.5.5C9 14 8 16 8 20z" fill="currentColor" stroke="none"/>'),
   puzzle: s('<path d="M10 3h4v3a2 2 0 104 0V5h3v6h-2a2 2 0 100 4h2v6h-6v-2a2 2 0 10-4 0v2H5v-6h2a2 2 0 100-4H5V5h3v1a2 2 0 104 0z" transform="translate(-1 0)"/>'),
   rush: s('<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none"/>'),
+  mates: s('<path d="M12 2v5M9.5 4.500h5"/><path d="M12 7c-2.500 0-3 2-3 3-3-1.500-6 0-6 3 0 2.500 2 4 3 5h12c1-1 3-2.500 3-5 0-3-3-4.500-6-3 0-1-.500-3-3-3z"/><path d="M6 21h12"/>'),
+  github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+  wifi: s('<path d="M2.500 9.500a14 14 0 0119 0M5.800 13a9.300 9.300 0 0112.400 0M9 16.400a4.600 4.600 0 016 0"/><circle cx="12" cy="19.500" r="1.300" fill="currentColor" stroke="none"/>'),
   learn: s('<path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10v5c3 3 9 3 12 0v-5"/><path d="M22 8v6"/>'),
   analysis: s('<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/><path d="M8 12l2-2 2 2 2-3"/>'),
   mistakes: s('<path d="M4 4v6h6"/><path d="M5 10a8 8 0 111.5 5"/><path d="M12 8v4l3 2"/>'),

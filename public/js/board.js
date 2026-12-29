@@ -2,6 +2,7 @@
 import { classIcon } from './icons.js';
 import { pieceUrl, PIECE_SETS, pieceSetId } from './themes.js';
 import { effectLevel, ripple, shatter, confetti, dealIn } from './effects.js';
+import { BattleFx, whenIdle, slamPiece, hopPiece, rattlePiece, splitPiece } from './battle.js';
 
 export { pieceUrl };
 const FILES = 'abcdefgh';
@@ -79,6 +80,27 @@ export function applyPremoves(base, premoves) {
 
 const ARROW_COLORS = { green: '#15781bcc', red: '#882020cc', blue: '#003088cc', orange: '#e68f00cc', teal: '#26c2a3dd', yellow: '#f7c631dd', engine: '#3b82d6e6' };
 
+/** Alınan taşın sahne ağırlığı: piyon 0, at/fil 1, kale 2, vezir 3. */
+const TIER = { P: 0, N: 1, B: 1, R: 2, Q: 3 };
+
+/**
+ * İki pozisyon arasında lastMove gerçekten oynandıysa hamlenin ne olduğunu çıkarır (geri gitme ve atlamada null).
+ * Dönen: {from, to, code, captured, capSq, promo, castle: kalenin yeni karesi | null}
+ */
+export function readHit(before, after, lastMove) {
+  if (!lastMove) return null;
+  const [from, to] = lastMove;
+  const moved = before.get(from);
+  const code = after.get(to);
+  if (!moved || !code || after.has(from) || moved[0] !== code[0] || before.get(to) === code) return null;
+  if (moved !== code && moved[1] !== 'P') return null;
+  let capSq = before.has(to) ? to : null;
+  const ep = to[0] + from[1];
+  if (!capSq && moved[1] === 'P' && from[0] !== to[0] && before.has(ep) && !after.has(ep)) capSq = ep;
+  const castle = moved[1] === 'K' && Math.abs(fileOf(from) - fileOf(to)) === 2 ? (to[0] === 'g' ? 'f' : 'd') + to[1] : null;
+  return { from, to, code, captured: capSq ? before.get(capSq) : null, capSq, promo: moved !== code, castle };
+}
+
 export class Board {
   /**
    * @param {HTMLElement} container
@@ -88,7 +110,8 @@ export class Board {
    *  onMove(from, to, promotion) => void
    *  movable: 'w'|'b'|'both'|null, turn: 'w'|'b', premove bool, autoQueen bool, showDests bool
    *  waiting: 'w'|'b'|null  rakip cevap verirken bu rengin taşları tutulabilir (hedefler sıra gelince çıkar)
-   *  effects: 'full'|'soft'|'off', onFeel(kind) => void  ('pick'|'premove'|'illegal': ses ve titreşim)
+   *  effects: 'anime'|'full'|'soft'|'off', labels: {mate, mated}  (mat şeridi yazıları)
+   *  onFeel(kind) => void  ('pick'|'premove'|'illegal' ve anime sahneleri: ses ve titreşim)
    */
   constructor(container, opts = {}) {
     this.opts = { orientation: 'white', coords: true, animMs: 160, movable: null, turn: 'w', premove: true, waiting: null, autoQueen: false, showDests: true, effects: 'full', ...opts };
@@ -125,6 +148,8 @@ export class Board {
     this.fxEl.className = 'fx';
     this.el.append(this.squaresEl, this.piecesEl, this.badgesEl, this.arrowsEl, this.fxEl);
     container.append(this.el);
+    this.hit = null; // oynanan hamlenin anime sahnesi
+    if (this.anime) whenIdle(() => { if (this.el.isConnected) this.fx.prepare([this.opts.labels?.mate, this.opts.labels?.mated]); });
 
     this.onPointerDown = this.onPointerDown.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
@@ -139,8 +164,28 @@ export class Board {
     this.buildSquares();
   }
 
+  /** Anime dövüş sahneleri açık mı? */
+  get anime() { return this.opts.animMs > 0 && effectLevel(this.opts.effects) === 'anime'; }
+
+  /** Parçacıklı efektler (anime veya klasik) açık mı? */
+  get rich() { return ['anime', 'full'].includes(effectLevel(this.opts.effects)); }
+
+  /** Sahne motoru ilk ihtiyaçta kurulur. */
+  get fx() {
+    this.battle ??= new BattleFx({ el: this.el, under: this.squaresEl, over: this.fxEl });
+    return this.battle;
+  }
+
+  /** Ağır çekim katsayısı (1 = normal): sahneler ve taş kayması birlikte yavaşlar. */
+  setSlow(k) {
+    this.fx.slow = k;
+    this.el.style.setProperty('--anim', `${this.opts.animMs * k}ms`);
+  }
+
   destroy() {
     this.drag = null;
+    this.hit = null;
+    this.battle?.destroy();
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerCancel);
@@ -192,6 +237,7 @@ export class Board {
     if (o === this.opts.orientation) return;
     this.cancelDrag();
     this.closePromotion();
+    this.battle?.clear();
     this.opts.orientation = o;
     this.buildSquares();
     for (const [sq, el] of this.pieceEls) this.placeEl(el, sq, false);
@@ -236,11 +282,97 @@ export class Board {
     if (turn !== undefined) this.opts.turn = turn;
     const newCheck = check && check !== this.checkSq;
     this.closePromotion();
+    const before = this.base;
     this.base = parsePlacement(fen);
+    this.battle?.settle();
+    this.hit = animate && this.anime && !this.el.classList.contains('blind') ? readHit(before, this.base, lastMove) : null;
+    if (this.hit) this.stageHit(check);
     this.lastMove = lastMove;
     this.checkSq = check;
     this.renderPieces(animate, true);
     if (newCheck && animate) this.flashCheck();
+  }
+
+  /** Karenin efekt koordinatı (kare birimi, orta nokta). */
+  spot(sq) { const [c, r] = this.displayPos(sq); return [c + 0.5, r + 0.5]; }
+
+  /**
+   * Hamlenin sahnesini hazırlar. Mat olup olmadığı hemen ardından (showMate) belli olduğu için
+   * sahne aynı iş parçasının sonunda, bütün bilgi toplanınca başlar.
+   */
+  stageHit(check) {
+    const { hit } = this;
+    hit.check = check;
+    // Elle bırakılan taş zaten yerinde: kısa bir kalkış yeter. Kayan taş, yolun sonunda çakılır.
+    hit.T = this.dropped ? 150 : this.opts.animMs + 50;
+    this.dropped = false;
+    queueMicrotask(() => { if (this.hit === hit) this.playHit(hit); });
+  }
+
+  playHit(hit) {
+    const { from, to, code, captured, castle, promo, check, mate, T, victim } = hit;
+    hit.played = true;
+    const shown = this.pieceEls.get(to);
+    const el = shown?.dataset.code === code ? shown : null; // ön hamle taşı başka karede gösteriyor olabilir
+    const { fx } = this;
+    const { slow } = fx;
+    const a = this.spot(from); const b = this.spot(to);
+    const tier = captured ? TIER[captured[1]] : -1;
+    const power = mate ? 1 : check ? 0.55 : tier >= 1 ? tier * 0.2 : promo ? 0.25 : 0;
+    if (el && power > 0) {
+      el.classList.add('striker');
+      setTimeout(() => el.classList.remove('striker'), (T + 260) * slow);
+      slamPiece(el.firstChild, T, power, slow);
+      this.hopAround(to, T, power, mate ? 11 : 1.2 + power * 1.8);
+
+    }
+    if (captured) {
+      const set = PIECE_SETS.find((p) => p.id === pieceSetId())?.chips || ['#f3ead6', '#2f2a26'];
+      const chips = captured[0] === 'w' ? [set[0], '#ffffff'] : [set[1], '#8f8882'];
+      const angle = fx.captureScene(T, a, b, tier, chips);
+      if (victim?.isConnected) splitPiece(victim, T, angle, slow);
+    }
+    const king = mate ? this.kingSquare(mate.loser) : check;
+    if (mate && king) {
+      fx.mateScene(T, a, b, this.spot(king), mate.won, mate.won === false ? this.opts.labels?.mated : this.opts.labels?.mate);
+      setTimeout(() => { if (this.hit === hit) this.pieceEls.get(king)?.classList.add('toppled'); }, (T + 200) * slow);
+    } else if (check) {
+      fx.checkScene(T, a, b, this.spot(check), code[1]);
+      const face = this.pieceEls.get(check)?.firstChild;
+      if (face) rattlePiece(face, T + 170, slow);
+    }
+    // Uzun menzilli sakin hamle: arkasında belli belirsiz bir rüzgar
+    if (!power && !captured && !castle && 'QRB'.includes(code[1]) && Math.hypot(b[0] - a[0], b[1] - a[1]) >= 3) fx.dash(T * 0.25, a, b, { w: 0.2, alpha: 0.26, dur: 300 });
+    if (promo) fx.promoteScene(T, b);
+    if (castle) fx.castleScene(T, b, this.spot(castle));
+    const sound = mate ? 'mate' : check ? 'slam' : tier === 3 ? 'slashBig' : tier >= 1 ? 'slash' : promo ? 'rise' : castle ? 'guard' : null;
+    if (sound) setTimeout(() => { if (this.el.isConnected) this.opts.onFeel?.(sound); }, T * slow);
+  }
+
+  /** Darbenin çevresindeki taşlar uzaklığa göre dalga dalga zıplar (matta bütün tahta). */
+  hopAround(sq, T, power, radius) {
+    const [cx, cy] = this.displayPos(sq);
+    for (const [other, el] of this.pieceEls) {
+      if (other === sq) continue;
+      const [x, y] = this.displayPos(other);
+      const d = Math.hypot(x - cx, y - cy);
+      if (d <= radius) hopPiece(el.firstChild, T + d * 32, power * (1 - d / (radius + 1)) + 0.25, this.fx.slow);
+    }
+  }
+
+  kingSquare(color) {
+    for (const [sq, code] of this.base) if (code === `${color}K`) return sq;
+    return null;
+  }
+
+  /** Bulmaca veya ders adımı çözüldü: hedef karede kısa parlama. */
+  celebrate(sq) {
+    if (sq && this.anime) this.fx.solveScene(this.hit ? this.hit.T : 0, this.spot(sq));
+  }
+
+  /** Tahtanın üstünden geçen kısa yazı (ör. seri sayacı). */
+  callout(text) {
+    if (this.anime) this.fx.callout(text);
   }
 
   /** Ön hamleler yalnızca oynanabilir (güncel) pozisyonda gösterilir; geçmişe bakarken gizlenir. */
@@ -301,6 +433,14 @@ export class Board {
   /** Tahtadan çıkan taş: son hamleyle alındıysa kırılma efektiyle, değilse doğrudan kaldırılır. */
   removePiece(el, sq, animate) {
     if (this.drag?.el === el) this.placeEl(el, sq, false); // elde tutulurken alındı: efekt karesinde oynasın
+    if (animate && this.hit?.capSq === sq) {
+      // Anime: değerli taş darbe anına kadar yerinde durur, sonra ikiye ayrılır
+      el.classList.add('doomed');
+      if (el.dataset.code[1] !== 'P') this.hit.victim = el;
+      // Sahne başlamadan yarıda kesilse bile taş tahtada kalmasın
+      setTimeout(() => el.remove(), (this.hit.T + (this.hit.victim ? 520 : 0)) * this.fx.slow);
+      return;
+    }
     const level = animate && this.opts.animMs > 0 ? effectLevel(this.opts.effects) : 'off';
     const [from, to] = this.lastMove || [];
     // En passant: alınan piyon varış karesinde değil, çıkış sırasındadır
@@ -308,7 +448,7 @@ export class Board {
     if (level === 'off' || !captured || this.el.classList.contains('blind')) { el.remove(); return; }
     el.classList.add('taken');
     setTimeout(() => el.remove(), 200);
-    if (level !== 'full') return;
+    if (!this.rich) return;
     const a = this.displayPos(from); const b = this.displayPos(to);
     const chips = PIECE_SETS.find((p) => p.id === pieceSetId())?.chips || ['#f3ead6', '#2f2a26'];
     const white = el.dataset.code[0] === 'w';
@@ -326,16 +466,17 @@ export class Board {
     el.classList.add('flash');
   }
 
-  /** Mat: kaybeden şah devrilir. won: oyuncu kazandıysa konfeti. */
-  showMate(loserColor, won = false) {
+  /** Mat: kaybeden şah devrilir. won: true oyuncu kazandı, false kaybetti, null tarafsız (bulmaca, arkadaşla oyun). */
+  showMate(loserColor, won = null) {
     const level = effectLevel(this.opts.effects);
     if (level === 'off') return;
+    if (this.hit && !this.hit.played) { this.hit.mate = { loser: loserColor, won }; return; } // mat vuruşu sahnesi
     for (const [sq, el] of this.pieceEls) {
       if (el.dataset.code !== `${loserColor}K`) continue;
       el.classList.add('toppled');
       ripple(this.fxEl, this.displayPos(sq), { color: 'rgba(240, 87, 74, .9)', size: 2.6, ms: 800 });
     }
-    if (won && level === 'full') confetti(this.fxEl);
+    if (won && this.rich) confetti(this.fxEl);
   }
 
   /** Oyun başında taşları sıra sıra dizer. */
@@ -693,7 +834,10 @@ export class Board {
     if (legal) {
       this.placeEl(d.el, to, false);
       this.land(to);
-      if (this.tryMove(d.from, to)) return;
+      this.dropped = true;
+      const played = this.tryMove(d.from, to);
+      this.dropped = false;
+      if (played) return;
     }
     // Yasal değilse taş yumuşakça yerine döner
     this.placeEl(d.el, d.from, true);
@@ -774,7 +918,7 @@ export class Board {
     this.badges.clear();
     if (sq && cls) this.badges.set(sq, cls);
     this.renderBadges();
-    if (sq && cls === 'brilliant' && effectLevel(this.opts.effects) === 'full') {
+    if (sq && cls === 'brilliant' && this.rich) {
       ripple(this.fxEl, this.displayPos(sq), { color: 'rgba(38, 194, 163, .95)', size: 2.2, ms: 700 });
     }
   }

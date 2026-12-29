@@ -2,11 +2,21 @@
 import { Chess } from '../../vendor/chess.js';
 import { h, toast, confirmModal, download, storage, IS_APP } from '../util.js';
 import { getSettings, setSettings, resetAll } from '../store.js';
-import { createBoard } from '../components.js';
+import { createBoard, afterMove } from '../components.js';
 import { refreshNav, route } from '../app.js';
 import { playSound, soundForMove, SOUND_PACKS } from '../sound.js';
 import { BOARD_THEMES, PIECE_SETS, COMBOS, pieceUrl, swatchStyle, squareStripStyle } from '../themes.js';
 import { t, L, LANGS, getLang, setLang } from '../i18n.js';
+import { updateRow } from '../updater.js';
+
+/** Efekt düğmeleri: [başlangıç FEN'i, oynanacak hamle] */
+const DEMOS = {
+  check: ['r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1', 'c4f7'],
+  queen: ['r1b1kbnr/ppp2ppp/2n5/3q4/3P4/2N5/PP3PPP/R1BQKBNR w KQkq - 0 1', 'c3d5'],
+  rook: ['4k3/pp3ppp/8/8/3r4/5N2/PP3PPP/4K2R w K - 0 1', 'f3d4'],
+  promo: ['8/3P1k2/8/8/8/8/5PPP/6K1 w - - 0 1', 'd7d8q'],
+  mate: ['r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1', 'h5f7'],
+};
 
 export function render(main) {
   const s = getSettings();
@@ -89,6 +99,10 @@ export function render(main) {
     SOUND_PACKS.map((id) => h('option', { value: id, selected: s.soundPack === id }, t(`settings.sound_${id}`))));
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onchange: importData });
 
+  // Güncelleme yalnızca exe ve APK'da var
+  const versionSlot = h('div', { class: 'card', style: { marginTop: '14px', display: 'none' } });
+  updateRow().then((el) => { if (el) { versionSlot.append(row(t('settings.version'), el)); versionSlot.style.display = ''; } });
+
   const page = h('div', { class: 'page', style: { maxWidth: '940px' } },
     h('h1', {}, t('nav.settings')),
     h('div', { class: 'card' },
@@ -108,9 +122,12 @@ export function render(main) {
       IS_APP ? row(t('settings.haptics'), check('haptics')) : null,
       row(t('settings.confirmResign'), check('confirmResign')),
       row(t('settings.anim'), select('animMs', [[0, t('settings.animOff')], [120, t('settings.animFast')], [180, t('settings.animNormal')], [280, t('settings.animSlow')]], Number)),
-      row(t('settings.effects'), select('effects', [['full', t('settings.effectsFull')], ['soft', t('settings.effectsSoft')], ['off', t('settings.animOff')]]), t('settings.effectsHint')),
+      row(t('settings.effects'), h('div', { class: 'row wrap' }, select('effects', [['anime', t('settings.effectsAnime')], ['full', t('settings.effectsFull')], ['soft', t('settings.effectsSoft')], ['off', t('settings.animOff')]]),
+        h('div', { class: 'row wrap', style: { gap: '6px' } }, Object.keys(DEMOS).map((k) => h('button', { class: 'btn small', onclick: () => demoScene(k) }, t(`settings.demo_${k}`))))), t('settings.effectsHint')),
+      row(t('settings.battleSound'), check('battleSound')),
       row(t('settings.engine'), select('analysisEngine', [['full', t('settings.engineFull')], ['lite', t('settings.engineLite')]]), t('settings.engineHint')),
       row(t('settings.depth'), select('reviewDepth', [[10, `10 · ${t('settings.dVeryFast')}`], [12, `12 · ${t('settings.dFast')}`], [14, `14 · ${t('settings.dBalanced')}`], [16, `16 · ${t('settings.dDeep')}`], [18, `18 · ${t('settings.dVeryDeep')}`]], Number))),
+    versionSlot,
     h('h2', { style: { marginTop: '24px' } }, t('settings.data')),
     h('div', { class: 'card' },
       h('p', { class: 'muted' }, t('settings.dataText')),
@@ -120,8 +137,27 @@ export function render(main) {
         h('button', { class: 'btn danger', onclick: reset }, t('settings.reset')), fileInput)));
   main.append(page);
 
+  /** Sahneyi önizleme tahtasında oynatır (Ayarlar > Tahta efektleri düğmeleri). */
+  let demoTimer = 0;
+  function demoScene(kind) {
+    const [fen, uci] = DEMOS[kind];
+    rebuildPreview();
+    preview.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const c = new Chess(fen);
+    board.set({ movable: null });
+    board.setPosition(fen, { animate: false });
+    demoTimer = setTimeout(() => {
+      const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      board.setPosition(c.fen(), afterMove(c, m));
+      soundForMove(m, c.inCheck());
+      if (c.isCheckmate()) board.showMate(c.turn(), true);
+      demoTimer = setTimeout(rebuildPreview, c.isCheckmate() ? 3200 : 1700);
+    }, 650);
+  }
+
   let board = null;
   function rebuildPreview() {
+    clearTimeout(demoTimer);
     board?.destroy();
     preview.innerHTML = '';
     // Önizleme oynanabilir: seçilen taş, ses ve efektler burada denenir
@@ -134,6 +170,7 @@ export function render(main) {
         board.setPosition(chess.fen(), { lastMove: [m.from, m.to], check: chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null, turn: chess.turn() });
         soundForMove(m, chess.inCheck());
         if (chess.isCheckmate()) board.showMate(chess.turn(), true);
+        if (chess.isGameOver()) demoTimer = setTimeout(rebuildPreview, 3200);
       },
     });
     board.setPosition(chess.fen(), { lastMove: ['b8', 'c6'], animate: false, turn: 'w' });
@@ -144,7 +181,7 @@ export function render(main) {
 
   function exportData() {
     const data = {};
-    for (const k of ['settings', 'profile', 'games', 'mistakes', 'playSetup']) data[k] = storage.get(k, null);
+    for (const k of ['settings', 'profile', 'games', 'mistakes', 'retry', 'playSetup']) data[k] = storage.get(k, null);
     download(`xchess-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'xchess', version: 2, data }, null, 1));
   }
 
@@ -158,7 +195,7 @@ export function render(main) {
         const parsed = JSON.parse(String(reader.result));
         if (!['xchess', 'xyrox-chess'].includes(parsed.app) || !parsed.data) throw new Error(t('settings.notBackup'));
         if (!(await confirmModal(t('settings.importConfirm'), t('settings.import')))) return;
-        for (const [k, v] of Object.entries(parsed.data)) if (v !== null && ['settings', 'profile', 'games', 'mistakes', 'playSetup'].includes(k)) storage.set(k, v);
+        for (const [k, v] of Object.entries(parsed.data)) if (v !== null && ['settings', 'profile', 'games', 'mistakes', 'retry', 'playSetup'].includes(k)) storage.set(k, v);
         toast(t('settings.imported'));
         setTimeout(() => location.reload(), 800);
       } catch (err) {
@@ -177,5 +214,5 @@ export function render(main) {
     setTimeout(() => location.reload(), 600);
   }
 
-  return () => board?.destroy();
+  return () => { clearTimeout(demoTimer); board?.destroy(); };
 }

@@ -95,7 +95,7 @@ export const BOARD_THEMES = [
 ];
 
 const P = (id, tr, en = tr, ru = en) => ({ id, name: { tr, en, ru }, shadow: true });
-/** Xchess'in kendi takımları (tools/gen-pieces.mjs). chips: alınan taşın kırık parçalarının rengi [beyaz, siyah] */
+/** XR Chess'in kendi takımları (tools/gen-pieces.mjs). chips: alınan taşın kırık parçalarının rengi [beyaz, siyah] */
 const OWN = (id, tr, en, ru, chips) => ({ ...P(id, tr, en, ru), chips });
 
 /** Taş takımları: farklı modeller önce, aynı modelin renk türevleri (Altın, Ahşap, Gölgeli) sonda. */

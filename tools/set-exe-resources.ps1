@@ -99,9 +99,9 @@ public static class XchessRes {
     for (int i = 0; i < 4; i++) v[i] = i < parts.Length ? int.Parse(parts[i]) : 0;
     string ver = v[0] + "." + v[1] + "." + v[2] + "." + v[3];
     var strings = new Dictionary<string, string> {
-      { "CompanyName", "Xchess" }, { "FileDescription", "Xchess" }, { "FileVersion", ver },
+      { "CompanyName", "Xchess" }, { "FileDescription", "XR Chess" }, { "FileVersion", ver },
       { "InternalName", "Xchess" }, { "LegalCopyright", "GPL-3.0-or-later" },
-      { "OriginalFilename", "Xchess.exe" }, { "ProductName", "Xchess" }, { "ProductVersion", ver },
+      { "OriginalFilename", "XR-Chess.exe" }, { "ProductName", "XR Chess" }, { "ProductVersion", ver },
     };
 
     IntPtr h = BeginUpdateResource(exe, false);
